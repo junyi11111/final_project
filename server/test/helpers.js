@@ -2,7 +2,7 @@
 // 실제 Firebase 프로젝트에는 접근하지 않는다 (projectId가 demo- 로 시작하면 에뮬레이터 전용).
 import { Timestamp } from 'firebase-admin/firestore';
 import FirebaseAdmin from '../src/infra/FirebaseAdmin.js';
-import app from '../src/app.js';
+import { buildApp } from '../src/compose.js';
 
 export const PROJECT = process.env.FIREBASE_PROJECT_ID;
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -13,7 +13,7 @@ export const db = () => FirebaseAdmin.getInstance().db;
 
 export async function startServer() {
   return new Promise((resolve) => {
-    const server = app.listen(0, '127.0.0.1', () => {
+    const server = buildApp().listen(0, '127.0.0.1', () => {
       resolve({ base: `http://127.0.0.1:${server.address().port}`, close: () => server.close() });
     });
   });
