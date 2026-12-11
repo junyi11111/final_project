@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth'
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from '../firebase'
+import { toUserMessage } from '../adapters/firebase'
 
 export default function LoginPage() {
   const [mode, setMode] = useState('login')
@@ -42,15 +43,7 @@ export default function LoginPage() {
       }
       navigate('/', { replace: true })
     } catch (err) {
-      const messages = {
-        'auth/invalid-credential': '이메일 또는 비밀번호가 올바르지 않습니다.',
-        'auth/invalid-email': '이메일 형식이 올바르지 않습니다.',
-        'auth/email-already-in-use': '이미 가입된 이메일입니다.',
-        'auth/weak-password': '비밀번호는 6자 이상이어야 합니다.',
-        'auth/too-many-requests': '시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
-        'auth/network-request-failed': '네트워크 연결을 확인해 주세요.',
-      }
-      setError(messages[err.code] || `처리하지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '처리하지 못했습니다.'))
     } finally {
       setLoading(false)
     }

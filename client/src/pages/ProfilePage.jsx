@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { doc, updateDoc } from 'firebase/firestore'
 import { db } from '../firebase'
+import { toUserMessage } from '../adapters/firebase'
 
 export default function ProfilePage({ user, profile }) {
   const [name, setName] = useState(profile?.displayName || '')
@@ -19,7 +20,7 @@ export default function ProfilePage({ user, profile }) {
       await updateDoc(doc(db, 'users', user.uid), { displayName: name.trim() })
       setMessage('저장되었습니다.')
     } catch (err) {
-      setError(`저장하지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '저장하지 못했습니다.'))
     } finally {
       setSaving(false)
     }

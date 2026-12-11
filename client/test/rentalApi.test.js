@@ -43,7 +43,7 @@ describe('rentalApi (Facade)', () => {
 
   it('서버 오류는 서버의 한국어 메시지·코드를 담은 ApiError', async () => {
     const { api } = setup({ status: 409, body: { error: { code: 'PERIOD_CONFLICT', message: '기간이 겹칩니다.' } } })
-    await expect(api.approve('r1')).rejects.toMatchObject({ name: 'Error', status: 409, code: 'PERIOD_CONFLICT', message: '기간이 겹칩니다.' })
+    await expect(api.approve('r1')).rejects.toMatchObject({ name: 'ApiError', status: 409, code: 'PERIOD_CONFLICT', message: '기간이 겹칩니다.' })
   })
 
   it('JSON이 아닌 오류 응답(502 등)도 상태 코드로 안내', async () => {

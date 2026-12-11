@@ -3,6 +3,7 @@ import {
   collection, getDocs, query, where, doc, updateDoc, deleteDoc,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+import { toUserMessage, fromSnapshot, newestFirst } from '../adapters/firebase'
 import { api } from '../api'
 
 const STATUS_LABEL = {
@@ -24,12 +25,11 @@ export default function MyRentalsPage({ user }) {
     setError('')
     try {
       const snap = await getDocs(query(collection(db, 'rentals'), where('userId', '==', user.uid)))
-      setRentals(snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis()))
+      setRentals(snap.docs.map(fromSnapshot).sort(newestFirst))
       const favSnap = await getDocs(collection(db, 'users', user.uid, 'favorites'))
-      setFavorites(favSnap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      setFavorites(favSnap.docs.map(fromSnapshot))
     } catch (err) {
-      setError(`목록을 불러오지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '목록을 불러오지 못했습니다.'))
     } finally {
       setLoading(false)
     }
@@ -45,7 +45,7 @@ export default function MyRentalsPage({ user }) {
       await api.cancel(rental.id)
       await load()
     } catch (err) {
-      setError(err.message)
+      setError(toUserMessage(err, '취소하지 못했습니다.'))
     } finally {
       setBusyId(null)
     }
@@ -60,9 +60,9 @@ export default function MyRentalsPage({ user }) {
       setMemoDraft({ ...memoDraft, [rental.id]: undefined })
       await load()
     } catch (err) {
-      setError(err.code === 'permission-denied'
-        ? '메모는 신청 상태에서만 수정할 수 있습니다.'
-        : `메모를 저장하지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '메모를 저장하지 못했습니다.', {
+        'permission-denied': '메모는 신청 상태에서만 수정할 수 있습니다.',
+      }))
     } finally {
       setBusyId(null)
     }
@@ -74,7 +74,7 @@ export default function MyRentalsPage({ user }) {
       setNoteDraft({ ...noteDraft, [fav.id]: undefined })
       await load()
     } catch (err) {
-      setError(`관심 장비 메모를 저장하지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '관심 장비 메모를 저장하지 못했습니다.'))
     }
   }
 
@@ -83,7 +83,7 @@ export default function MyRentalsPage({ user }) {
       await deleteDoc(doc(db, 'users', user.uid, 'favorites', fav.id))
       await load()
     } catch (err) {
-      setError(`관심 장비를 삭제하지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '관심 장비를 삭제하지 못했습니다.'))
     }
   }
 
