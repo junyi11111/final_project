@@ -1,7 +1,7 @@
 // 통합 테스트 도우미: Firebase 에뮬레이터(Auth 9099, Firestore 8085)를 대상으로 동작한다.
 // 실제 Firebase 프로젝트에는 접근하지 않는다 (projectId가 demo- 로 시작하면 에뮬레이터 전용).
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
+import FirebaseAdmin from '../src/infra/FirebaseAdmin.js';
 import app from '../src/app.js';
 
 export const PROJECT = process.env.FIREBASE_PROJECT_ID;
@@ -9,7 +9,7 @@ const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const FS_HOST = process.env.FIRESTORE_EMULATOR_HOST;
 const PASSWORD = 'test-password';
 
-export const db = () => getFirestore();
+export const db = () => FirebaseAdmin.getInstance().db;
 
 export async function startServer() {
   return new Promise((resolve) => {
@@ -27,7 +27,7 @@ export async function resetEmulators() {
 
 // 계정 생성 + 프로필 문서 + ID 토큰 발급
 export async function createUser(email, { role = 'user', displayName = email.split('@')[0] } = {}) {
-  const user = await getAuth().createUser({ email, password: PASSWORD, displayName });
+  const user = await FirebaseAdmin.getInstance().auth.createUser({ email, password: PASSWORD, displayName });
   await db().collection('users').doc(user.uid).set({ email, displayName, role, createdAt: Timestamp.now() });
   const res = await fetch(
     `http://${AUTH_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-key`,
