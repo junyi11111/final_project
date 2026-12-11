@@ -1,9 +1,8 @@
 // 시연용 장비 데이터 입력: npm run seed (이미 같은 id가 있으면 건너뜀)
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
-import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
+import FirebaseAdmin from '../src/infra/FirebaseAdmin.js';
 
-initializeApp({ credential: applicationDefault(), projectId: process.env.FIREBASE_PROJECT_ID });
-const db = getFirestore();
+const { db } = FirebaseAdmin.getInstance();
 
 const items = [
   ['cam-01', '미러리스 카메라 A7', '촬영', '렌즈 1개, 배터리 2개 포함'],

@@ -2,18 +2,10 @@
 // 인증 → 권한 → 상태·조건 → 저장(트랜잭션) 순서로 모든 상태 변경을 서버에서 처리한다.
 // 의도적으로 한 파일에 모아 두었고, 이후 디자인 패턴 PR에서 역할별로 분리한다.
 import express from 'express';
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import FirebaseAdmin from './infra/FirebaseAdmin.js';
 
-// 에뮬레이터 환경(테스트)에서는 서비스 계정 없이 접속한다
-const usingEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-initializeApp({
-  ...(usingEmulator ? {} : { credential: applicationDefault() }),
-  projectId: process.env.FIREBASE_PROJECT_ID,
-});
-const db = getFirestore();
-const auth = getAuth();
+const { db, auth } = FirebaseAdmin.getInstance();
 
 const app = express();
 app.use(express.json({ limit: '20kb' }));

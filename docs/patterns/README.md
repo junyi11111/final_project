@@ -1,0 +1,8 @@
+# 디자인 패턴 적용 목록
+
+적용 전 기준 코드: 태그 [`baseline-mvp`](https://github.com/junyi11111/final_project/tree/baseline-mvp)
+모든 패턴 PR은 같은 자동화 테스트(API 통합 + Security Rules, GitHub Actions)를 통과한 뒤 병합했다.
+
+| # | 패턴 | 적용 기능 | 위치 | 문서 |
+|---|---|---|---|---|
+| 1 | Singleton | Firebase Admin 연결 | `server/src/infra/FirebaseAdmin.js` | [01-singleton.md](01-singleton.md) |
