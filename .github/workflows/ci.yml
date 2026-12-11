@@ -8,7 +8,7 @@ on:
 
 jobs:
   client-build:
-    name: Client build
+    name: Client lint, test, build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -22,6 +22,8 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npx oxlint src
+      - name: Client unit tests
+        run: npm test
       - name: Build (Firebase 웹 설정은 빌드 확인용 더미 값)
         run: npm run build
         env:

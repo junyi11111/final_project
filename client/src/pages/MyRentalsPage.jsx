@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import {
   collection, getDocs, query, where, doc, updateDoc, deleteDoc,
 } from 'firebase/firestore'
-import { auth, db } from '../firebase'
+import { db } from '../firebase'
+import { api } from '../api'
 
 const STATUS_LABEL = {
   REQUESTED: '신청', APPROVED: '승인', RENTED: '대여 중',
@@ -41,16 +42,10 @@ export default function MyRentalsPage({ user }) {
     setBusyId(rental.id)
     setError('')
     try {
-      const token = await auth.currentUser.getIdToken()
-      const res = await fetch(`/api/rentals/${rental.id}/cancel`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body.error?.message || `요청 실패 (HTTP ${res.status})`)
+      await api.cancel(rental.id)
       await load()
     } catch (err) {
-      setError(err.message === 'Failed to fetch' ? '서버에 연결할 수 없습니다.' : err.message)
+      setError(err.message)
     } finally {
       setBusyId(null)
     }
