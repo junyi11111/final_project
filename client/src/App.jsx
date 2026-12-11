@@ -4,6 +4,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import Header from './components/Header'
+import Footer from './components/Footer'
 import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
 import EquipmentPage from './pages/EquipmentPage'
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <Footer />
     </div>
   )
 }
