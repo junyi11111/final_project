@@ -18,7 +18,8 @@ export default function App() {
 
   // 프로필(역할 포함)을 실시간으로 구독한다. 가입 직후 문서가 생성되면 바로 반영된다.
   useEffect(() => {
-    if (!user) {
+    if (user === undefined) return // 로그인 확인 중에는 프로필 상태를 건드리지 않는다
+    if (user === null) {
       setProfile(null)
       return
     }
