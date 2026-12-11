@@ -11,7 +11,8 @@ import AdminPage from './pages/AdminPage'
 
 export default function App() {
   const [user, setUser] = useState(undefined) // undefined: 확인 중, null: 비로그인
-  const [profile, setProfile] = useState(null)
+  // 프로필: undefined = 불러오는 중, null = 없음. 로딩과 '관리자 아님'을 구분해야 새로고침 시 권한 판단이 틀리지 않는다 (Issue #3)
+  const [profile, setProfile] = useState(undefined)
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), [])
 
@@ -21,6 +22,7 @@ export default function App() {
       setProfile(null)
       return
     }
+    setProfile(undefined)
     return onSnapshot(
       doc(db, 'users', user.uid),
       (snap) => setProfile(snap.exists() ? { id: snap.id, ...snap.data() } : null),
@@ -38,6 +40,8 @@ export default function App() {
       </Routes>
     )
   }
+
+  if (profile === undefined) return <div className="center muted">사용자 정보를 불러오는 중…</div>
 
   const isAdmin = profile?.role === 'admin'
 
