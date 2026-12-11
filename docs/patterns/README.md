@@ -7,3 +7,4 @@
 |---|---|---|---|---|
 | 1 | Singleton | Firebase Admin 연결 | `server/src/infra/FirebaseAdmin.js` | [01-singleton.md](01-singleton.md) |
 | 2 | Repository + Unit of Work | 대여·장비 데이터 접근, 트랜잭션 | `server/src/repositories/` | [02-repository.md](02-repository.md) |
+| 3 | State | 대여 상태별 허용 동작·예약 수 계산 | `server/src/domain/rentalState.js` | [03-state.md](03-state.md) |

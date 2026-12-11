@@ -2,16 +2,11 @@
 // 인증 → 권한 → 상태·조건 → 저장(트랜잭션) 순서로 모든 상태 변경을 서버에서 처리한다.
 // 데이터 접근은 Repository + Unit of Work를 통해서만 한다 (패턴 2).
 import express from 'express';
+import { fail } from './domain/errors.js';
+import { stateOf, RequestedState } from './domain/rentalState.js';
 
 const MAX_DAYS = 7;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function fail(status, code, message) {
-  const err = new Error(message);
-  err.status = status;
-  err.code = code;
-  return err;
-}
 
 // 한국 시간 기준 오늘 날짜 (YYYY-MM-DD)
 function todayKST() {
@@ -104,11 +99,11 @@ export function createApp({ uow, verifyToken, clock = () => new Date() }) {
       if (!item.active) throw fail(409, 'EQUIPMENT_INACTIVE', '현재 대여할 수 없는 장비입니다.');
 
       const mine = await rentals.findByUserAndEquipment(req.user.uid, equipmentId);
-      const conflict = mine.find((r) => ['REQUESTED', 'APPROVED', 'RENTED'].includes(r.status)
-        && overlaps(r, { startDate, endDate }));
+      const conflict = mine.find((r) => stateOf(r.status).active && overlaps(r, { startDate, endDate }));
       if (conflict) throw fail(409, 'DUPLICATE_REQUEST', '같은 장비에 기간이 겹치는 신청이 이미 진행 중입니다.');
 
       const now = clock();
+      const initial = new RequestedState();
       rentals.create(requestId, {
         equipmentId,
         equipmentName: item.name,
@@ -118,10 +113,10 @@ export function createApp({ uow, verifyToken, clock = () => new Date() }) {
         endDate,
         purpose: purposeText,
         memo: '',
-        status: 'REQUESTED',
+        status: initial.code,
         createdAt: now,
         updatedAt: now,
-        history: [historyEntry('REQUESTED', req.user.uid, now)],
+        history: [historyEntry(initial.code, req.user.uid, now)],
       });
       // 장비 문서도 함께 갱신하여 같은 장비에 대한 동시 신청을 직렬화한다
       equipment.update(equipmentId, { requestCount: (item.requestCount || 0) + 1, updatedAt: now });
@@ -132,11 +127,11 @@ export function createApp({ uow, verifyToken, clock = () => new Date() }) {
   }));
 
   app.post('/api/rentals/:id/approve', authenticate, requireAdmin, wrap(async (req, res) => {
-    await uow.run(async ({ rentals, equipment }) => {
+    const status = await uow.run(async ({ rentals, equipment }) => {
       const rental = await rentals.findById(req.params.id);
       if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      if (rental.status !== 'REQUESTED')
-        throw fail(409, 'INVALID_STATE', `신청 상태에서만 승인할 수 있습니다. (현재: ${rental.status})`);
+      const current = stateOf(rental.status);
+      const next = current.approve();
 
       const item = await equipment.findById(rental.equipmentId);
       if (!item || !item.active)
@@ -144,102 +139,107 @@ export function createApp({ uow, verifyToken, clock = () => new Date() }) {
 
       const same = await rentals.findByEquipment(rental.equipmentId);
       const conflict = same.find((r) => r.id !== rental.id
-        && ['APPROVED', 'RENTED'].includes(r.status) && overlaps(r, rental));
+        && stateOf(r.status).holdsEquipment && overlaps(r, rental));
       if (conflict)
         throw fail(409, 'PERIOD_CONFLICT', `같은 장비의 승인된 대여(${conflict.startDate}~${conflict.endDate})와 기간이 겹칩니다.`);
 
       const now = clock();
       rentals.update(rental.id, {
-        status: 'APPROVED',
+        status: next.code,
         updatedAt: now,
-        history: [...rental.history, historyEntry('APPROVED', req.user.uid, now)],
+        history: [...rental.history, historyEntry(next.code, req.user.uid, now)],
       });
-      equipment.update(item.id, { reservedCount: (item.reservedCount || 0) + 1, updatedAt: now });
+      equipment.update(item.id, { reservedCount: (item.reservedCount || 0) + current.reservationDelta(next), updatedAt: now });
+      return next.code;
     });
-    res.json({ id: req.params.id, status: 'APPROVED' });
+    res.json({ id: req.params.id, status });
   }));
 
   app.post('/api/rentals/:id/reject', authenticate, requireAdmin, wrap(async (req, res) => {
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
     if (!reason) throw fail(400, 'INVALID_INPUT', '거절 사유를 입력해 주세요.');
-    await uow.run(async ({ rentals }) => {
+    const status = await uow.run(async ({ rentals }) => {
       const rental = await rentals.findById(req.params.id);
       if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      if (rental.status !== 'REQUESTED')
-        throw fail(409, 'INVALID_STATE', `신청 상태에서만 거절할 수 있습니다. (현재: ${rental.status})`);
+      const next = stateOf(rental.status).reject();
       const now = clock();
       rentals.update(rental.id, {
-        status: 'REJECTED',
+        status: next.code,
         rejectReason: reason.slice(0, 200),
         updatedAt: now,
-        history: [...rental.history, historyEntry('REJECTED', req.user.uid, now)],
+        history: [...rental.history, historyEntry(next.code, req.user.uid, now)],
       });
+      return next.code;
     });
-    res.json({ id: req.params.id, status: 'REJECTED' });
+    res.json({ id: req.params.id, status });
   }));
 
   app.post('/api/rentals/:id/cancel', authenticate, wrap(async (req, res) => {
-    await uow.run(async ({ rentals, equipment }) => {
+    const status = await uow.run(async ({ rentals, equipment }) => {
       const rental = await rentals.findById(req.params.id);
       if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
       if (rental.userId !== req.user.uid) throw fail(403, 'FORBIDDEN', '본인의 신청만 취소할 수 있습니다.');
-      if (!['REQUESTED', 'APPROVED'].includes(rental.status))
-        throw fail(409, 'INVALID_STATE', `대여 시작 전(신청·승인 상태)에만 취소할 수 있습니다. (현재: ${rental.status})`);
-      const item = rental.status === 'APPROVED' ? await equipment.findById(rental.equipmentId) : null;
+      const current = stateOf(rental.status);
+      const next = current.cancel();
+      const delta = current.reservationDelta(next);
+      // 예약 수가 바뀌는 경우(승인 상태에서 취소)에만 장비 문서를 읽고 갱신한다
+      const item = delta !== 0 ? await equipment.findById(rental.equipmentId) : null;
       const now = clock();
-      if (item) equipment.update(item.id, { reservedCount: (item.reservedCount || 0) - 1, updatedAt: now });
+      if (item) equipment.update(item.id, { reservedCount: (item.reservedCount || 0) + delta, updatedAt: now });
       rentals.update(rental.id, {
-        status: 'CANCELLED',
+        status: next.code,
         updatedAt: now,
-        history: [...rental.history, historyEntry('CANCELLED', req.user.uid, now)],
+        history: [...rental.history, historyEntry(next.code, req.user.uid, now)],
       });
+      return next.code;
     });
-    res.json({ id: req.params.id, status: 'CANCELLED' });
+    res.json({ id: req.params.id, status });
   }));
 
   app.post('/api/rentals/:id/pickup', authenticate, requireAdmin, wrap(async (req, res) => {
-    await uow.run(async ({ rentals, equipment }) => {
+    const status = await uow.run(async ({ rentals, equipment }) => {
       const rental = await rentals.findById(req.params.id);
       if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      if (rental.status !== 'APPROVED')
-        throw fail(409, 'INVALID_STATE', `승인 상태에서만 수령 처리할 수 있습니다. (현재: ${rental.status})`);
+      const next = stateOf(rental.status).pickup();
       const item = await equipment.findById(rental.equipmentId);
       if (!item) throw fail(404, 'NOT_FOUND', '장비를 찾을 수 없습니다.');
       if (item.currentRentalId)
         throw fail(409, 'EQUIPMENT_IN_USE', '이전 대여가 아직 반납되지 않았습니다.');
       const now = clock();
       rentals.update(rental.id, {
-        status: 'RENTED',
+        status: next.code,
         updatedAt: now,
-        history: [...rental.history, historyEntry('RENTED', req.user.uid, now)],
+        history: [...rental.history, historyEntry(next.code, req.user.uid, now)],
       });
       equipment.update(item.id, { currentRentalId: rental.id, updatedAt: now });
+      return next.code;
     });
-    res.json({ id: req.params.id, status: 'RENTED' });
+    res.json({ id: req.params.id, status });
   }));
 
   app.post('/api/rentals/:id/return', authenticate, requireAdmin, wrap(async (req, res) => {
-    await uow.run(async ({ rentals, equipment }) => {
+    const status = await uow.run(async ({ rentals, equipment }) => {
       const rental = await rentals.findById(req.params.id);
       if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      if (rental.status !== 'RENTED')
-        throw fail(409, 'INVALID_STATE', `대여 중인 건만 반납 처리할 수 있습니다. (현재: ${rental.status})`);
+      const current = stateOf(rental.status);
+      const next = current.return();
       const item = await equipment.findById(rental.equipmentId);
       if (!item) throw fail(404, 'NOT_FOUND', '장비를 찾을 수 없습니다.');
       const now = clock();
       rentals.update(rental.id, {
-        status: 'RETURNED',
+        status: next.code,
         updatedAt: now,
-        history: [...rental.history, historyEntry('RETURNED', req.user.uid, now)],
+        history: [...rental.history, historyEntry(next.code, req.user.uid, now)],
       });
       equipment.update(item.id, {
         currentRentalId: null,
-        reservedCount: (item.reservedCount || 0) - 1,
+        reservedCount: (item.reservedCount || 0) + current.reservationDelta(next),
         rentCount: (item.rentCount || 0) + 1,
         updatedAt: now,
       });
+      return next.code;
     });
-    res.json({ id: req.params.id, status: 'RETURNED' });
+    res.json({ id: req.params.id, status });
   }));
 
   // 장비 관리: 관리자
