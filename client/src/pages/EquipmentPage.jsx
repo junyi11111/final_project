@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import {
   collection, getDocs, query, where, doc, setDoc, deleteDoc, serverTimestamp,
 } from 'firebase/firestore'
-import { auth, db } from '../firebase'
+import { db } from '../firebase'
+import { api } from '../api'
 
 // 요청 ID 생성. crypto.randomUUID()는 HTTPS/localhost에서만 제공되므로
 // HTTP 배포 환경에서도 동작하는 crypto.getRandomValues()를 사용한다. (Issue #1)
@@ -78,18 +79,11 @@ export default function EquipmentPage({ user }) {
     if (!form.purpose.trim()) return setFormError('대여 목적을 입력해 주세요.')
     setSubmitting(true)
     try {
-      const token = await auth.currentUser.getIdToken()
-      const res = await fetch('/api/rentals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...form, equipmentId: item.id }),
-      })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body.error?.message || `요청 실패 (HTTP ${res.status})`)
+      await api.requestRental({ ...form, equipmentId: item.id })
       setOpenId(null)
       setNotice(`'${item.name}' 대여 신청이 접수되었습니다. 내 신청에서 상태를 확인하세요.`)
     } catch (err) {
-      setFormError(err.message === 'Failed to fetch' ? '서버에 연결할 수 없습니다.' : err.message)
+      setFormError(err.message)
     } finally {
       setSubmitting(false)
     }

@@ -1,0 +1,51 @@
+// [Facade 패턴] 화면이 서버 API를 쓰는 단 하나의 창구.
+// 화면은 "무엇을 할지"(api.approve(id))만 말하고, 토큰 발급·주소·HTTP 메서드·JSON 해석·오류 메시지 변환은
+// 이 안에서 처리한다. getToken/fetch를 주입받으므로 브라우저·Firebase 없이 테스트할 수 있다.
+
+export class ApiError extends Error {
+  constructor(message, { status = 0, code = 'NETWORK' } = {}) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+export function createRentalApi({ getToken, fetchImpl = (...a) => fetch(...a), baseUrl = '' }) {
+  async function request(method, path, body) {
+    let res
+    try {
+      const token = await getToken()
+      res = await fetchImpl(baseUrl + path, {
+        method,
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}` },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    } catch {
+      throw new ApiError('서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.')
+    }
+    const data = (await res.json().catch(() => null)) ?? {}
+    if (!res.ok) {
+      throw new ApiError(data.error?.message || `요청 실패 (HTTP ${res.status})`, {
+        status: res.status,
+        code: data.error?.code || 'HTTP_ERROR',
+      })
+    }
+    return data
+  }
+
+  const transition = (action) => (rentalId, body) =>
+    request('POST', `/api/rentals/${encodeURIComponent(rentalId)}/${action}`, body)
+
+  return {
+    /** 대여 신청. requestId가 같으면 서버가 중복 생성하지 않는다 */
+    requestRental: ({ requestId, equipmentId, startDate, endDate, purpose }) =>
+      request('POST', '/api/rentals', { requestId, equipmentId, startDate, endDate, purpose }),
+    cancel: transition('cancel'),
+    approve: transition('approve'),
+    reject: (rentalId, reason) => transition('reject')(rentalId, { reason }),
+    pickup: transition('pickup'),
+    returnRental: transition('return'),
+    createEquipment: (data) => request('POST', '/api/equipment', data),
+    updateEquipment: (id, patch) => request('PATCH', `/api/equipment/${encodeURIComponent(id)}`, patch),
+  }
+}

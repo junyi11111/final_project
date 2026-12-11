@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { collection, getDocs } from 'firebase/firestore'
-import { auth, db } from '../firebase'
+import { db } from '../firebase'
+import { api } from '../api'
 
 const STATUS_LABEL = {
   REQUESTED: '신청', APPROVED: '승인', RENTED: '대여 중',
@@ -35,23 +36,17 @@ export default function AdminPage() {
 
   useEffect(() => { load() }, [])
 
-  async function call(method, url, body, key) {
+  // 서버 호출 공통 처리: 진행 표시 → api 호출 → 목록 새로고침 → 오류 표시
+  async function run(key, task) {
     setBusy(key)
     setError('')
     setNotice('')
     try {
-      const token = await auth.currentUser.getIdToken()
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: body ? JSON.stringify(body) : undefined,
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error?.message || `요청 실패 (HTTP ${res.status})`)
+      await task()
       await load()
       return true
     } catch (err) {
-      setError(err.message === 'Failed to fetch' ? '서버에 연결할 수 없습니다.' : err.message)
+      setError(err.message)
       return false
     } finally {
       setBusy(null)
@@ -59,20 +54,23 @@ export default function AdminPage() {
   }
 
   async function act(rental, action) {
-    let body
+    let task
     if (action === 'reject') {
       const reason = prompt('거절 사유를 입력하세요.')
       if (reason === null) return
-      body = { reason }
+      task = () => api.reject(rental.id, reason)
+    } else {
+      const byAction = { approve: api.approve, pickup: api.pickup, return: api.returnRental }
+      task = () => byAction[action](rental.id)
     }
-    const ok = await call('POST', `/api/rentals/${rental.id}/${action}`, body, rental.id)
+    const ok = await run(rental.id, task)
     if (ok) setNotice(`'${rental.equipmentName}' (${rental.userName}) 처리 완료`)
   }
 
   async function addEquipment(e) {
     e.preventDefault()
     if (!newItem.name.trim() || !newItem.category.trim()) return setError('장비 이름과 분류를 입력해 주세요.')
-    const ok = await call('POST', '/api/equipment', newItem, 'new')
+    const ok = await run('new', () => api.createEquipment(newItem))
     if (ok) {
       setNewItem({ name: '', category: '', description: '' })
       setNotice('장비를 등록했습니다.')
@@ -82,7 +80,7 @@ export default function AdminPage() {
   async function saveEdit(e) {
     e.preventDefault()
     const { id, name, category, description } = editing
-    const ok = await call('PATCH', `/api/equipment/${id}`, { name, category, description }, id)
+    const ok = await run(id, () => api.updateEquipment(id, { name, category, description }))
     if (ok) setEditing(null)
   }
 
@@ -158,7 +156,7 @@ export default function AdminPage() {
               <td className="actions">
                 <button className="ghost" onClick={() => setEditing(item)}>수정</button>
                 <button className={item.active ? 'danger' : 'primary'} disabled={busy === item.id}
-                  onClick={() => call('PATCH', `/api/equipment/${item.id}`, { active: !item.active }, item.id)}>
+                  onClick={() => run(item.id, () => api.updateEquipment(item.id, { active: !item.active }))}>
                   {item.active ? '비활성화' : '다시 활성화'}
                 </button>
               </td>
