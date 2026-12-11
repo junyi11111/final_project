@@ -120,7 +120,12 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
 
 /* ---------- 메인 페이지 ---------- */
 .layout main.full { background: #fff; }
-.home { position: relative; min-height: calc(100vh - 64px); }
+/* 섹션 높이 = 배경 이미지 높이(가로의 2.5배). 그 안에서 문구가 sticky로 고정된다 */
+.home { position: relative; min-height: max(calc(100vh - 64px), 250vw); }
+.home-bg {
+  position: absolute; top: 0; left: 0; z-index: 1;
+  width: 100%; height: auto; pointer-events: none; user-select: none;
+}
 .hero-sticky {
   position: sticky; top: 64px; height: calc(100vh - 64px); z-index: 2;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
