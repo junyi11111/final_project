@@ -13,7 +13,7 @@ export const db = () => FirebaseAdmin.getInstance().db;
 
 export async function startServer() {
   return new Promise((resolve) => {
-    const server = buildApp().listen(0, '127.0.0.1', () => {
+    const server = buildApp({ logger: { info() {} } }).listen(0, '127.0.0.1', () => {
       resolve({ base: `http://127.0.0.1:${server.address().port}`, close: () => server.close() });
     });
   });
