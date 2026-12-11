@@ -305,7 +305,7 @@ describe('처리 도중 오류 (실제 Firestore 트랜잭션 원자성)', () =>
         }),
       })),
     };
-    const app = createApp({ uow: faultyUow, verifyToken: (t) => auth.verifyIdToken(t) });
+    const app = createApp({ uow: faultyUow, verifyToken: (t) => auth.verifyIdToken(t), logger: { info() {} } });
     faultyServer = await new Promise((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => resolve({ base: `http://127.0.0.1:${s.address().port}`, close: () => s.close() }));
     });

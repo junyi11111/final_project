@@ -31,7 +31,7 @@ beforeEach(async () => {
     },
   });
   await new Promise((resolve) => {
-    server = createApp({ uow, verifyToken }).listen(0, '127.0.0.1', () => {
+    server = createApp({ uow, verifyToken, logger: { info() {} } }).listen(0, '127.0.0.1', () => {
       base = `http://127.0.0.1:${server.address().port}`;
       resolve();
     });
