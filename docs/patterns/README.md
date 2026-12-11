@@ -6,3 +6,4 @@
 | # | 패턴 | 적용 기능 | 위치 | 문서 |
 |---|---|---|---|---|
 | 1 | Singleton | Firebase Admin 연결 | `server/src/infra/FirebaseAdmin.js` | [01-singleton.md](01-singleton.md) |
+| 2 | Repository + Unit of Work | 대여·장비 데이터 접근, 트랜잭션 | `server/src/repositories/` | [02-repository.md](02-repository.md) |

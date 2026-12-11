@@ -281,3 +281,52 @@ describe('요청 형식', () => {
     expect((await anon('GET', '/api/nothing')).status).toBe(404);
   });
 });
+
+describe('처리 도중 오류 (실제 Firestore 트랜잭션 원자성)', () => {
+  // 장비 문서를 쓰는 순간 실패하도록 저장소를 감싼 앱을 따로 띄운다.
+  // 신청 문서 변경은 이미 트랜잭션에 기록된 뒤이므로, 원자성이 깨지면 신청만 바뀐 채로 남게 된다.
+  let faultyServer;
+  beforeAll(async () => {
+    const { createApp } = await import('../src/app.js');
+    const { FirestoreUnitOfWork } = await import('../src/repositories/firestore.js');
+    const { default: FirebaseAdmin } = await import('../src/infra/FirebaseAdmin.js');
+    const { db: firestore, auth } = FirebaseAdmin.getInstance();
+    const inner = new FirestoreUnitOfWork(firestore);
+    const faultyUow = {
+      readOnly: () => inner.readOnly(),
+      run: (work) => inner.run((repos) => work({
+        ...repos,
+        equipment: new Proxy(repos.equipment, {
+          get(target, prop) {
+            if (prop === 'update') return () => { throw new Error('주입된 저장 실패: equipment.update'); };
+            const v = target[prop];
+            return typeof v === 'function' ? v.bind(target) : v;
+          },
+        }),
+      })),
+    };
+    const app = createApp({ uow: faultyUow, verifyToken: (t) => auth.verifyIdToken(t) });
+    faultyServer = await new Promise((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve({ base: `http://127.0.0.1:${s.address().port}`, close: () => s.close() }));
+    });
+  });
+  afterAll(() => faultyServer.close());
+
+  it('승인 중 장비 저장이 실패하면 신청 상태도 바뀌지 않는다 (500, 일부만 반영되지 않음)', async () => {
+    const id = await createRental(asAlice);
+    const res = await client(faultyServer.base, admin.token)('POST', `/api/rentals/${id}/approve`);
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL');
+    const rental = await getDoc('rentals', id);
+    expect(rental.status).toBe('REQUESTED');
+    expect(rental.history).toHaveLength(1);
+    expect((await getDoc('equipment', 'cam')).reservedCount).toBe(0);
+  });
+
+  it('신청 중 장비 저장이 실패하면 신청 문서도 생성되지 않는다', async () => {
+    const res = await client(faultyServer.base, alice.token)('POST', '/api/rentals', request());
+    expect(res.status).toBe(500);
+    expect(await countRentals()).toBe(0);
+    expect((await getDoc('equipment', 'cam')).requestCount).toBe(0);
+  });
+});

@@ -8,4 +8,14 @@ git pull --ff-only
 (cd client && npm ci --silent && npm run build)
 pm2 startOrReload deploy/ecosystem.config.cjs --update-env
 pm2 save
-echo "deployed $(git rev-parse --short HEAD)"
+# 재시작이 끝나 API가 응답할 때까지 기다린 뒤 완료로 판단한다 (배포 직후 502 방지)
+for i in $(seq 1 30); do
+  if curl -fs http://127.0.0.1:3000/api/health >/dev/null; then
+    echo "deployed $(git rev-parse --short HEAD) (healthy after ${i}s)"
+    exit 0
+  fi
+  sleep 1
+done
+echo "API did not become healthy within 30s" >&2
+pm2 logs rental-api --nostream --lines 30 >&2
+exit 1
