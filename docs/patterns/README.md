@@ -9,3 +9,4 @@
 | 2 | Repository + Unit of Work | 대여·장비 데이터 접근, 트랜잭션 | `server/src/repositories/` | [02-repository.md](02-repository.md) |
 | 3 | State | 대여 상태별 허용 동작·예약 수 계산 | `server/src/domain/rentalState.js` | [03-state.md](03-state.md) |
 | 4 | Command | 대여·장비 처리 동작을 명령 객체로, 공통 실행 로그 | `server/src/commands/` | [04-command.md](04-command.md) |
+| 5 | Template Method | 상태 변경 공통 골격 (조회·이력·읽기→쓰기 순서) | `server/src/commands/RentalTransitionCommand.js` | [05-template-method.md](05-template-method.md) |
