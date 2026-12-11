@@ -1,7 +1,9 @@
 {
   "name": "equipment-rental",
   "version": "1.0.0",
-  "scripts": {},
+  "scripts": {
+    "test": "firebase emulators:exec --only auth,firestore --project demo-rental \"npm --prefix server run test:run\""
+  },
   "type": "commonjs",
   "private": true,
   "devDependencies": {

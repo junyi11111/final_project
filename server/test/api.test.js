@@ -1,0 +1,283 @@
+// API 통합 테스트: 실제 HTTP 요청 → 인증 → 권한 → 상태·조건 → Firestore 트랜잭션 저장까지 검증
+// 각 테스트는 [준비 상태] → [수행 동작] → [예상 결과] 순서로 작성한다.
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import {
+  startServer, resetEmulators, createUser, seedEquipment, client, day, rid, getDoc, db,
+} from './helpers.js';
+
+let server;
+let admin;
+let alice;
+let bob;
+let anon;
+let asAdmin;
+let asAlice;
+let asBob;
+
+beforeAll(async () => { server = await startServer(); });
+afterAll(() => server.close());
+
+beforeEach(async () => {
+  await resetEmulators();
+  [admin, alice, bob] = await Promise.all([
+    createUser('admin@test.dev', { role: 'admin' }),
+    createUser('alice@test.dev'),
+    createUser('bob@test.dev'),
+  ]);
+  asAdmin = client(server.base, admin.token);
+  asAlice = client(server.base, alice.token);
+  asBob = client(server.base, bob.token);
+  anon = client(server.base, null);
+  await seedEquipment('cam');
+});
+
+const request = (overrides = {}) => ({
+  requestId: rid(), equipmentId: 'cam', startDate: day(3), endDate: day(5), purpose: '행사 촬영', ...overrides,
+});
+
+async function createRental(as, overrides) {
+  const body = request(overrides);
+  const res = await as('POST', '/api/rentals', body);
+  expect(res.status).toBe(201);
+  return body.requestId;
+}
+
+async function countRentals() {
+  return (await db().collection('rentals').get()).size;
+}
+
+describe('인증', () => {
+  it('토큰 없이 신청하면 401, 아무것도 저장되지 않는다', async () => {
+    const res = await anon('POST', '/api/rentals', request());
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    expect(await countRentals()).toBe(0);
+  });
+
+  it('위조된 토큰은 401', async () => {
+    const res = await client(server.base, 'not-a-real-token')('POST', '/api/rentals', request());
+    expect(res.status).toBe(401);
+  });
+});
+
+describe('신청 (정상·입력 오류)', () => {
+  it('조건을 만족하면 REQUESTED로 저장되고 장비 신청 수가 증가한다', async () => {
+    const id = await createRental(asAlice);
+    const rental = await getDoc('rentals', id);
+    expect(rental).toMatchObject({ status: 'REQUESTED', userId: alice.uid, equipmentId: 'cam', purpose: '행사 촬영' });
+    expect(rental.history.map((h) => h.status)).toEqual(['REQUESTED']);
+    expect((await getDoc('equipment', 'cam')).requestCount).toBe(1);
+  });
+
+  it.each([
+    ['목적 누락', { purpose: '   ' }],
+    ['날짜 형식 오류', { startDate: '2026/12/30' }],
+    ['종료일 < 시작일', { startDate: day(5), endDate: day(3) }],
+    ['과거 시작일', { startDate: day(-1), endDate: day(1) }],
+    ['최대 7일 초과', { startDate: day(1), endDate: day(8) }],
+    ['요청 ID 형식 오류', { requestId: 'x' }],
+  ])('%s → 400, 저장되지 않음', async (_, overrides) => {
+    const res = await asAlice('POST', '/api/rentals', request(overrides));
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBeTruthy();
+    expect(await countRentals()).toBe(0);
+  });
+
+  it('정확히 7일은 허용된다 (경계값)', async () => {
+    await createRental(asAlice, { startDate: day(1), endDate: day(7) });
+  });
+
+  it('없는 장비 → 404, 비활성 장비 → 409', async () => {
+    expect((await asAlice('POST', '/api/rentals', request({ equipmentId: 'none' }))).status).toBe(404);
+    await seedEquipment('old', { active: false });
+    expect((await asAlice('POST', '/api/rentals', request({ equipmentId: 'old' }))).status).toBe(409);
+    expect(await countRentals()).toBe(0);
+  });
+});
+
+describe('중복 요청', () => {
+  it('같은 요청을 동시에 두 번 보내도 한 건만 생성된다', async () => {
+    const body = request();
+    const results = await Promise.all([asAlice('POST', '/api/rentals', body), asAlice('POST', '/api/rentals', body)]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 201]);
+    expect(await countRentals()).toBe(1);
+    expect((await getDoc('equipment', 'cam')).requestCount).toBe(1);
+  });
+
+  it('같은 장비에 본인의 진행 중 신청과 기간이 겹치면 409', async () => {
+    await createRental(asAlice, { startDate: day(3), endDate: day(5) });
+    const res = await asAlice('POST', '/api/rentals', request({ startDate: day(5), endDate: day(6) }));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('DUPLICATE_REQUEST');
+    expect(await countRentals()).toBe(1);
+  });
+
+  it('다른 사람의 요청 ID를 재사용하면 409', async () => {
+    const id = await createRental(asAlice);
+    const res = await asBob('POST', '/api/rentals', request({ requestId: id }));
+    expect(res.status).toBe(409);
+    expect((await getDoc('rentals', id)).userId).toBe(alice.uid);
+  });
+});
+
+describe('권한', () => {
+  it('일반 사용자는 승인·거절·수령·반납을 할 수 없다 (403, 상태 유지)', async () => {
+    const id = await createRental(asAlice);
+    for (const action of ['approve', 'reject', 'pickup', 'return']) {
+      const res = await asAlice('POST', `/api/rentals/${id}/${action}`, { reason: 'x' });
+      expect(res.status, action).toBe(403);
+    }
+    expect((await getDoc('rentals', id)).status).toBe('REQUESTED');
+  });
+
+  it('다른 사람의 신청은 취소할 수 없다 (403, 상태 유지)', async () => {
+    const id = await createRental(asAlice);
+    const res = await asBob('POST', `/api/rentals/${id}/cancel`);
+    expect(res.status).toBe(403);
+    expect((await getDoc('rentals', id)).status).toBe('REQUESTED');
+  });
+
+  it('일반 사용자는 장비를 등록·수정할 수 없다', async () => {
+    expect((await asAlice('POST', '/api/equipment', { name: 'x', category: 'y' })).status).toBe(403);
+    expect((await asAlice('PATCH', '/api/equipment/cam', { active: false })).status).toBe(403);
+    expect((await getDoc('equipment', 'cam')).active).toBe(true);
+  });
+});
+
+describe('상태 전이', () => {
+  it('정상 흐름: 신청 → 승인 → 수령 → 반납, 장비 정보도 함께 바뀐다', async () => {
+    const id = await createRental(asAlice);
+
+    expect((await asAdmin('POST', `/api/rentals/${id}/approve`)).status).toBe(200);
+    expect((await getDoc('equipment', 'cam')).reservedCount).toBe(1);
+
+    expect((await asAdmin('POST', `/api/rentals/${id}/pickup`)).status).toBe(200);
+    expect((await getDoc('equipment', 'cam')).currentRentalId).toBe(id);
+
+    expect((await asAdmin('POST', `/api/rentals/${id}/return`)).status).toBe(200);
+    const eq = await getDoc('equipment', 'cam');
+    expect(eq).toMatchObject({ currentRentalId: null, reservedCount: 0, rentCount: 1 });
+    const rental = await getDoc('rentals', id);
+    expect(rental.status).toBe('RETURNED');
+    expect(rental.history.map((h) => h.status)).toEqual(['REQUESTED', 'APPROVED', 'RENTED', 'RETURNED']);
+  });
+
+  it('본인은 신청·승인 상태에서 취소할 수 있고, 승인 취소 시 예약 수가 줄어든다', async () => {
+    const a = await createRental(asAlice, { startDate: day(1), endDate: day(2) });
+    expect((await asAlice('POST', `/api/rentals/${a}/cancel`)).status).toBe(200);
+    expect((await getDoc('rentals', a)).status).toBe('CANCELLED');
+
+    const b = await createRental(asAlice, { startDate: day(3), endDate: day(4) });
+    await asAdmin('POST', `/api/rentals/${b}/approve`);
+    expect((await asAlice('POST', `/api/rentals/${b}/cancel`)).status).toBe(200);
+    expect((await getDoc('equipment', 'cam')).reservedCount).toBe(0);
+  });
+
+  it('거절은 사유가 필요하고, 사유와 함께 REJECTED로 저장된다', async () => {
+    const id = await createRental(asAlice);
+    expect((await asAdmin('POST', `/api/rentals/${id}/reject`, { reason: ' ' })).status).toBe(400);
+    expect((await asAdmin('POST', `/api/rentals/${id}/reject`, { reason: '점검 중' })).status).toBe(200);
+    expect(await getDoc('rentals', id)).toMatchObject({ status: 'REJECTED', rejectReason: '점검 중' });
+  });
+
+  it.each([
+    ['취소한 신청의 승인', ['cancel'], 'approve'],
+    ['거절된 신청의 취소', ['reject'], 'cancel'],
+    ['승인 전 수령', [], 'pickup'],
+    ['대여 전 반납', ['approve'], 'return'],
+    ['대여 중 취소', ['approve', 'pickup'], 'cancel'],
+    ['재승인', ['approve'], 'approve'],
+    ['반납 완료 후 재반납', ['approve', 'pickup', 'return'], 'return'],
+  ])('허용되지 않은 전이: %s → 409, 상태 유지', async (_, setup, action) => {
+    const id = await createRental(asAlice);
+    for (const step of setup) {
+      const as = step === 'cancel' ? asAlice : asAdmin;
+      expect((await as('POST', `/api/rentals/${id}/${step}`, { reason: '사유' })).status).toBe(200);
+    }
+    const before = await getDoc('rentals', id);
+    const as = action === 'cancel' ? asAlice : asAdmin;
+    const res = await as('POST', `/api/rentals/${id}/${action}`, { reason: '사유' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('INVALID_STATE');
+    expect((await getDoc('rentals', id)).status).toBe(before.status);
+  });
+
+  it('없는 신청에 대한 처리 → 404', async () => {
+    expect((await asAdmin('POST', '/api/rentals/nothing/approve')).status).toBe(404);
+  });
+});
+
+describe('기간 겹침과 동시 처리', () => {
+  it('같은 장비의 승인된 기간과 겹치면 승인할 수 없다', async () => {
+    const a = await createRental(asAlice, { startDate: day(3), endDate: day(5) });
+    const b = await createRental(asBob, { startDate: day(5), endDate: day(7) });
+    expect((await asAdmin('POST', `/api/rentals/${a}/approve`)).status).toBe(200);
+    const res = await asAdmin('POST', `/api/rentals/${b}/approve`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_CONFLICT');
+    expect((await getDoc('rentals', b)).status).toBe('REQUESTED');
+  });
+
+  it('겹치지 않는 기간은 둘 다 승인된다', async () => {
+    const a = await createRental(asAlice, { startDate: day(1), endDate: day(2) });
+    const b = await createRental(asBob, { startDate: day(3), endDate: day(4) });
+    expect((await asAdmin('POST', `/api/rentals/${a}/approve`)).status).toBe(200);
+    expect((await asAdmin('POST', `/api/rentals/${b}/approve`)).status).toBe(200);
+    expect((await getDoc('equipment', 'cam')).reservedCount).toBe(2);
+  });
+
+  it('겹치는 두 신청을 동시에 승인해도 하나만 승인된다 (트랜잭션)', async () => {
+    const a = await createRental(asAlice, { startDate: day(3), endDate: day(5) });
+    const b = await createRental(asBob, { startDate: day(4), endDate: day(6) });
+    const results = await Promise.all([
+      asAdmin('POST', `/api/rentals/${a}/approve`),
+      asAdmin('POST', `/api/rentals/${b}/approve`),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const statuses = [(await getDoc('rentals', a)).status, (await getDoc('rentals', b)).status].sort();
+    expect(statuses).toEqual(['APPROVED', 'REQUESTED']);
+    expect((await getDoc('equipment', 'cam')).reservedCount).toBe(1);
+  });
+
+  it('이전 대여가 반납되지 않으면 다음 건을 수령 처리할 수 없다', async () => {
+    const a = await createRental(asAlice, { startDate: day(1), endDate: day(2) });
+    const b = await createRental(asBob, { startDate: day(3), endDate: day(4) });
+    await asAdmin('POST', `/api/rentals/${a}/approve`);
+    await asAdmin('POST', `/api/rentals/${b}/approve`);
+    await asAdmin('POST', `/api/rentals/${a}/pickup`);
+    const res = await asAdmin('POST', `/api/rentals/${b}/pickup`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EQUIPMENT_IN_USE');
+  });
+});
+
+describe('장비 관리 (관리자)', () => {
+  it('등록·수정하고, 삭제 대신 비활성화한다', async () => {
+    const created = await asAdmin('POST', '/api/equipment', { name: '삼각대', category: '촬영' });
+    expect(created.status).toBe(201);
+    const id = created.body.id;
+    expect((await asAdmin('PATCH', `/api/equipment/${id}`, { name: '삼각대 L' })).status).toBe(200);
+    expect((await asAdmin('PATCH', `/api/equipment/${id}`, { active: false })).status).toBe(200);
+    expect(await getDoc('equipment', id)).toMatchObject({ name: '삼각대 L', active: false });
+  });
+
+  it('입력 오류는 400, 대여 중 장비 비활성화는 409', async () => {
+    expect((await asAdmin('POST', '/api/equipment', { name: '' , category: 'x' })).status).toBe(400);
+    expect((await asAdmin('PATCH', '/api/equipment/cam', {})).status).toBe(400);
+    const id = await createRental(asAlice);
+    await asAdmin('POST', `/api/rentals/${id}/approve`);
+    await asAdmin('POST', `/api/rentals/${id}/pickup`);
+    expect((await asAdmin('PATCH', '/api/equipment/cam', { active: false })).status).toBe(409);
+    expect((await getDoc('equipment', 'cam')).active).toBe(true);
+  });
+});
+
+describe('요청 형식', () => {
+  it('잘못된 JSON은 400, 없는 API는 404', async () => {
+    const res = await fetch(`${server.base}/api/rentals`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` }, body: '{bad',
+    });
+    expect(res.status).toBe(400);
+    expect((await anon('GET', '/api/nothing')).status).toBe(404);
+  });
+});
