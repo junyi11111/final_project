@@ -6,12 +6,18 @@
     "dev": "node --watch --env-file-if-exists=.env src/index.js",
     "seed": "node --env-file-if-exists=.env scripts/seed.js",
     "set-role": "node --env-file-if-exists=.env scripts/set-role.js",
-    "deploy-rules": "node --env-file-if-exists=.env scripts/deploy-rules.js"
+    "deploy-rules": "node --env-file-if-exists=.env scripts/deploy-rules.js",
+    "test:run": "FIREBASE_PROJECT_ID=demo-rental vitest run"
   },
   "type": "module",
   "private": true,
   "dependencies": {
     "express": "^5.3.0",
     "firebase-admin": "^14.6.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.0",
+    "vitest": "^5.1.2"
   }
 }

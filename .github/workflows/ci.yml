@@ -1,0 +1,58 @@
+# PR·push마다 클라이언트 빌드와 서버(API 통합 + Security Rules) 테스트를 자동 실행한다
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  client-build:
+    name: Client build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npx oxlint src
+      - name: Build (Firebase 웹 설정은 빌드 확인용 더미 값)
+        run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: ci-dummy
+          VITE_FIREBASE_AUTH_DOMAIN: demo-rental.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: demo-rental
+          VITE_FIREBASE_APP_ID: ci-dummy
+
+  server-test:
+    name: Server tests (API + Security Rules on emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cache Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Run tests on Firebase emulators
+        run: npm test
