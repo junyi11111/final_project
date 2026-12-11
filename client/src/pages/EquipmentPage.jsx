@@ -4,6 +4,13 @@ import {
 } from 'firebase/firestore'
 import { auth, db } from '../firebase'
 
+// 요청 ID 생성. crypto.randomUUID()는 HTTPS/localhost에서만 제공되므로
+// HTTP 배포 환경에서도 동작하는 crypto.getRandomValues()를 사용한다. (Issue #1)
+function newRequestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 function todayKST() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10)
 }
@@ -60,7 +67,7 @@ export default function EquipmentPage({ user }) {
     setFormError('')
     setNotice('')
     // 폼을 열 때마다 새 요청 ID를 만든다. 같은 제출이 두 번 전송돼도 서버는 한 건만 만든다.
-    setForm({ startDate: todayKST(), endDate: todayKST(), purpose: '', requestId: crypto.randomUUID() })
+    setForm({ startDate: todayKST(), endDate: todayKST(), purpose: '', requestId: newRequestId() })
   }
 
   async function submit(e, item) {

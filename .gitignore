@@ -20,3 +20,6 @@ ui-debug.log*
 .firebase/
 
 .DS_Store
+
+# Playwright MCP 출력
+.playwright-mcp/
