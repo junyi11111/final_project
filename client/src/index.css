@@ -117,3 +117,34 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
   .site-logo { font-size: 18px; }
   .box-btn { font-size: 13px; padding: .3rem .55rem; }
 }
+
+/* ---------- 메인 페이지 ---------- */
+.layout main.full { background: #fff; }
+.home { position: relative; min-height: calc(100vh - 64px); }
+.hero-sticky {
+  position: sticky; top: 64px; height: calc(100vh - 64px); z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(28px, 7vh, 80px); pointer-events: none;
+}
+.hero-title { --big: clamp(64px, 15.5vw, 240px); color: #1d1d1d; }
+.hero-kicker {
+  font-family: var(--serif); font-weight: 400; text-transform: uppercase; text-align: center;
+  font-size: calc(var(--big) * 0.15); letter-spacing: 0.01em; margin: 0 0 0.25em;
+}
+.hero-big {
+  font-family: var(--serif); font-weight: 700; font-size: var(--big);
+  line-height: 0.82; letter-spacing: -0.035em; margin: 0;
+  display: flex; flex-direction: column;
+}
+.hero-line2 { display: flex; align-items: flex-end; }
+.hero-bars {
+  width: 1.75em; height: 0.36em; margin: 0 0.1em 0.17em 0; flex: none;
+  background: repeating-linear-gradient(to bottom, currentColor 0 0.075em, transparent 0.075em 0.142em);
+}
+.rent-now {
+  pointer-events: auto;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 15px;
+  background: #1d1d1d; color: #fff; text-decoration: none;
+  padding: 0 2.6em; height: 48px; display: inline-flex; align-items: center;
+}
+.rent-now:hover { background: #000; }
