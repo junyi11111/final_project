@@ -4,15 +4,13 @@
 // 라우트는 입력 확인 → 명령 생성 → CommandBus 실행 → 응답만 한다.
 import express from 'express';
 import { fail } from './domain/errors.js';
-import { MAX_DAYS, todayKST, daysBetween } from './domain/period.js';
+import { buildRentalRequestChain } from './domain/rentalRequestChain.js';
 import { CommandBus } from './commands/CommandBus.js';
 import {
   CreateRentalCommand, ApproveRentalCommand, RejectRentalCommand,
   CancelRentalCommand, PickupRentalCommand, ReturnRentalCommand,
 } from './commands/rentalCommands.js';
 import { CreateEquipmentCommand, UpdateEquipmentCommand } from './commands/equipmentCommands.js';
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * @param {object} deps
@@ -24,6 +22,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function createApp({ uow, verifyToken, clock = () => new Date(), logger = console }) {
   const app = express();
   const bus = new CommandBus({ uow, clock, logger });
+  const rentalRequestChain = buildRentalRequestChain(clock);
   app.use(express.json({ limit: '20kb' }));
 
   // ---------- 인증 / 권한 ----------
@@ -63,24 +62,10 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
 
   // 대여 신청: 로그인한 사용자
   app.post('/api/rentals', authenticate, wrap(async (req, res) => {
-    const { requestId, equipmentId, startDate, endDate, purpose } = req.body || {};
-
-    // 입력 검사
-    if (typeof requestId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(requestId))
-      throw fail(400, 'INVALID_INPUT', '요청 식별자가 올바르지 않습니다.');
-    if (typeof equipmentId !== 'string' || !equipmentId)
-      throw fail(400, 'INVALID_INPUT', '장비를 선택해 주세요.');
-    if (!DATE_RE.test(startDate || '') || !DATE_RE.test(endDate || '') || Number.isNaN(Date.parse(startDate)) || Number.isNaN(Date.parse(endDate)))
-      throw fail(400, 'INVALID_INPUT', '대여 시작일과 종료일을 입력해 주세요.');
-    if (startDate < todayKST()) throw fail(400, 'INVALID_PERIOD', '시작일은 오늘 이후여야 합니다.');
-    if (endDate < startDate) throw fail(400, 'INVALID_PERIOD', '종료일은 시작일보다 빠를 수 없습니다.');
-    if (daysBetween(startDate, endDate) > MAX_DAYS) throw fail(400, 'INVALID_PERIOD', `대여 기간은 최대 ${MAX_DAYS}일입니다.`);
-    const purposeText = typeof purpose === 'string' ? purpose.trim() : '';
-    if (!purposeText) throw fail(400, 'INVALID_INPUT', '대여 목적을 입력해 주세요.');
-    if (purposeText.length > 200) throw fail(400, 'INVALID_INPUT', '대여 목적은 200자 이내로 입력해 주세요.');
+    const { requestId, equipmentId, startDate, endDate, purpose } = rentalRequestChain.handle(req.body || {});
 
     const result = await bus.execute(
-      new CreateRentalCommand({ requestId, equipmentId, startDate, endDate, purpose: purposeText }),
+      new CreateRentalCommand({ requestId, equipmentId, startDate, endDate, purpose }),
       { user: req.user },
     );
     res.status(result.duplicate ? 200 : 201).json(result);
