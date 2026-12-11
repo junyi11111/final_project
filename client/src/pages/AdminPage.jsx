@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '../firebase'
+import { toUserMessage, fromSnapshot, newestFirst } from '../adapters/firebase'
 import { api } from '../api'
 
 const STATUS_LABEL = {
@@ -24,11 +25,10 @@ export default function AdminPage() {
     setLoading(true)
     try {
       const [rs, es] = await Promise.all([getDocs(collection(db, 'rentals')), getDocs(collection(db, 'equipment'))])
-      setRentals(rs.docs.map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis()))
-      setEquipment(es.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)))
+      setRentals(rs.docs.map(fromSnapshot).sort(newestFirst))
+      setEquipment(es.docs.map(fromSnapshot).sort((a, b) => a.name.localeCompare(b.name)))
     } catch (err) {
-      setError(`데이터를 불러오지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '데이터를 불러오지 못했습니다.'))
     } finally {
       setLoading(false)
     }
@@ -46,7 +46,7 @@ export default function AdminPage() {
       await load()
       return true
     } catch (err) {
-      setError(err.message)
+      setError(toUserMessage(err, '처리하지 못했습니다.'))
       return false
     } finally {
       setBusy(null)

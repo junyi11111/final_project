@@ -3,6 +3,7 @@ import {
   collection, getDocs, query, where, doc, setDoc, deleteDoc, serverTimestamp,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { api } from '../api'
 
 // 요청 ID 생성. crypto.randomUUID()는 HTTPS/localhost에서만 제공되므로
@@ -33,11 +34,11 @@ export default function EquipmentPage({ user }) {
     setError('')
     try {
       const snap = await getDocs(query(collection(db, 'equipment'), where('active', '==', true)))
-      setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)))
+      setItems(snap.docs.map(fromSnapshot).sort((a, b) => a.name.localeCompare(b.name)))
       const favSnap = await getDocs(collection(db, 'users', user.uid, 'favorites'))
       setFavorites(Object.fromEntries(favSnap.docs.map((d) => [d.id, d.data()])))
     } catch (err) {
-      setError(`장비 목록을 불러오지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '장비 목록을 불러오지 못했습니다.'))
     } finally {
       setLoading(false)
     }
@@ -59,7 +60,7 @@ export default function EquipmentPage({ user }) {
         setFavorites({ ...favorites, [item.id]: data })
       }
     } catch (err) {
-      setError(`관심 장비를 저장하지 못했습니다. (${err.code || err.message})`)
+      setError(toUserMessage(err, '관심 장비를 저장하지 못했습니다.'))
     }
   }
 
@@ -83,7 +84,7 @@ export default function EquipmentPage({ user }) {
       setOpenId(null)
       setNotice(`'${item.name}' 대여 신청이 접수되었습니다. 내 신청에서 상태를 확인하세요.`)
     } catch (err) {
-      setFormError(err.message)
+      setFormError(toUserMessage(err, '신청하지 못했습니다.'))
     } finally {
       setSubmitting(false)
     }

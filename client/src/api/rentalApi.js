@@ -5,6 +5,7 @@
 export class ApiError extends Error {
   constructor(message, { status = 0, code = 'NETWORK' } = {}) {
     super(message)
+    this.name = 'ApiError' // 빌드 시 클래스 이름이 줄어들어도 구분할 수 있도록 명시
     this.status = status
     this.code = code
   }

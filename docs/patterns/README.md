@@ -12,3 +12,4 @@
 | 5 | Template Method | 상태 변경 공통 골격 (조회·이력·읽기→쓰기 순서) | `server/src/commands/RentalTransitionCommand.js` | [05-template-method.md](05-template-method.md) |
 | 6 | Chain of Responsibility | 대여 신청 입력 검사 체인 | `server/src/domain/rentalRequestChain.js` | [06-chain-of-responsibility.md](06-chain-of-responsibility.md) |
 | 7 | Facade | 화면의 서버 API 호출 창구 통일 | `client/src/api/rentalApi.js` | [07-facade.md](07-facade.md) |
+| 8 | Adapter | Firebase 오류·문서 형식 → 화면 형식 | `client/src/adapters/firebase.js` | [08-adapter.md](08-adapter.md) |
