@@ -4,6 +4,7 @@
 import { fail } from '../domain/errors.js';
 import { stateOf, RequestedState } from '../domain/rentalState.js';
 import { overlaps } from '../domain/period.js';
+import { RentalTransitionCommand, loadEquipment } from './RentalTransitionCommand.js';
 
 const historyEntry = (status, by, at) => ({ status, by, at });
 
@@ -54,134 +55,79 @@ export class CreateRentalCommand {
   }
 }
 
-export class ApproveRentalCommand {
-  constructor(rentalId) { this.targetId = rentalId; }
+// ---- 상태 변경 명령: 공통 골격(RentalTransitionCommand)의 훅만 재정의한다 ----
 
-  execute({ uow, clock, user }) {
-    return uow.run(async ({ rentals, equipment }) => {
-      const rental = await rentals.findById(this.targetId);
-      if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      const current = stateOf(rental.status);
-      const next = current.approve();
+export class ApproveRentalCommand extends RentalTransitionCommand {
+  transition(current) { return current.approve(); }
 
-      const item = await equipment.findById(rental.equipmentId);
-      if (!item || !item.active)
-        throw fail(409, 'EQUIPMENT_INACTIVE', '비활성화된 장비는 승인할 수 없습니다.');
+  loadRelated(repos, rental) { return loadEquipment(repos, rental, { inactiveAs409: true }); }
 
-      const same = await rentals.findByEquipment(rental.equipmentId);
-      const conflict = same.find((r) => r.id !== rental.id
-        && stateOf(r.status).holdsEquipment && overlaps(r, rental));
-      if (conflict)
-        throw fail(409, 'PERIOD_CONFLICT', `같은 장비의 승인된 대여(${conflict.startDate}~${conflict.endDate})와 기간이 겹칩니다.`);
+  async check(repos, rental) {
+    const same = await repos.rentals.findByEquipment(rental.equipmentId);
+    const conflict = same.find((r) => r.id !== rental.id
+      && stateOf(r.status).holdsEquipment && overlaps(r, rental));
+    if (conflict)
+      throw fail(409, 'PERIOD_CONFLICT', `같은 장비의 승인된 대여(${conflict.startDate}~${conflict.endDate})와 기간이 겹칩니다.`);
+  }
 
-      const now = clock();
-      rentals.update(rental.id, {
-        status: next.code,
-        updatedAt: now,
-        history: [...rental.history, historyEntry(next.code, user.uid, now)],
-      });
-      equipment.update(item.id, { reservedCount: (item.reservedCount || 0) + current.reservationDelta(next), updatedAt: now });
-      return next.code;
-    });
+  updateRelated(repos, { related: item, current, next, now }) {
+    repos.equipment.update(item.id, { reservedCount: (item.reservedCount || 0) + current.reservationDelta(next), updatedAt: now });
   }
 }
 
-export class RejectRentalCommand {
+export class RejectRentalCommand extends RentalTransitionCommand {
   constructor(rentalId, reason) {
-    this.targetId = rentalId;
+    super(rentalId);
     this.reason = reason;
   }
 
-  execute({ uow, clock, user }) {
-    return uow.run(async ({ rentals }) => {
-      const rental = await rentals.findById(this.targetId);
-      if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      const next = stateOf(rental.status).reject();
-      const now = clock();
-      rentals.update(rental.id, {
-        status: next.code,
-        rejectReason: this.reason.slice(0, 200),
-        updatedAt: now,
-        history: [...rental.history, historyEntry(next.code, user.uid, now)],
-      });
-      return next.code;
-    });
+  transition(current) { return current.reject(); }
+
+  extraFields() { return { rejectReason: this.reason.slice(0, 200) }; }
+}
+
+export class CancelRentalCommand extends RentalTransitionCommand {
+  authorize(rental, user) {
+    if (rental.userId !== user.uid) throw fail(403, 'FORBIDDEN', '본인의 신청만 취소할 수 있습니다.');
+  }
+
+  transition(current) { return current.cancel(); }
+
+  // 예약 수가 바뀌는 경우(승인 상태에서 취소)에만 장비 문서를 읽고 갱신한다
+  loadRelated(repos, rental, current, next) {
+    return current.reservationDelta(next) !== 0 ? repos.equipment.findById(rental.equipmentId) : null;
+  }
+
+  updateRelated(repos, { related: item, current, next, now }) {
+    if (item) repos.equipment.update(item.id, { reservedCount: (item.reservedCount || 0) + current.reservationDelta(next), updatedAt: now });
   }
 }
 
-export class CancelRentalCommand {
-  constructor(rentalId) { this.targetId = rentalId; }
+export class PickupRentalCommand extends RentalTransitionCommand {
+  transition(current) { return current.pickup(); }
 
-  execute({ uow, clock, user }) {
-    return uow.run(async ({ rentals, equipment }) => {
-      const rental = await rentals.findById(this.targetId);
-      if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      if (rental.userId !== user.uid) throw fail(403, 'FORBIDDEN', '본인의 신청만 취소할 수 있습니다.');
-      const current = stateOf(rental.status);
-      const next = current.cancel();
-      const delta = current.reservationDelta(next);
-      // 예약 수가 바뀌는 경우(승인 상태에서 취소)에만 장비 문서를 읽고 갱신한다
-      const item = delta !== 0 ? await equipment.findById(rental.equipmentId) : null;
-      const now = clock();
-      if (item) equipment.update(item.id, { reservedCount: (item.reservedCount || 0) + delta, updatedAt: now });
-      rentals.update(rental.id, {
-        status: next.code,
-        updatedAt: now,
-        history: [...rental.history, historyEntry(next.code, user.uid, now)],
-      });
-      return next.code;
-    });
+  loadRelated(repos, rental) { return loadEquipment(repos, rental); }
+
+  check(repos, rental, item) {
+    if (item.currentRentalId) throw fail(409, 'EQUIPMENT_IN_USE', '이전 대여가 아직 반납되지 않았습니다.');
+  }
+
+  updateRelated(repos, { related: item, rental, now }) {
+    repos.equipment.update(item.id, { currentRentalId: rental.id, updatedAt: now });
   }
 }
 
-export class PickupRentalCommand {
-  constructor(rentalId) { this.targetId = rentalId; }
+export class ReturnRentalCommand extends RentalTransitionCommand {
+  transition(current) { return current.return(); }
 
-  execute({ uow, clock, user }) {
-    return uow.run(async ({ rentals, equipment }) => {
-      const rental = await rentals.findById(this.targetId);
-      if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      const next = stateOf(rental.status).pickup();
-      const item = await equipment.findById(rental.equipmentId);
-      if (!item) throw fail(404, 'NOT_FOUND', '장비를 찾을 수 없습니다.');
-      if (item.currentRentalId)
-        throw fail(409, 'EQUIPMENT_IN_USE', '이전 대여가 아직 반납되지 않았습니다.');
-      const now = clock();
-      rentals.update(rental.id, {
-        status: next.code,
-        updatedAt: now,
-        history: [...rental.history, historyEntry(next.code, user.uid, now)],
-      });
-      equipment.update(item.id, { currentRentalId: rental.id, updatedAt: now });
-      return next.code;
-    });
-  }
-}
+  loadRelated(repos, rental) { return loadEquipment(repos, rental); }
 
-export class ReturnRentalCommand {
-  constructor(rentalId) { this.targetId = rentalId; }
-
-  execute({ uow, clock, user }) {
-    return uow.run(async ({ rentals, equipment }) => {
-      const rental = await rentals.findById(this.targetId);
-      if (!rental) throw fail(404, 'NOT_FOUND', '신청을 찾을 수 없습니다.');
-      const current = stateOf(rental.status);
-      const next = current.return();
-      const item = await equipment.findById(rental.equipmentId);
-      if (!item) throw fail(404, 'NOT_FOUND', '장비를 찾을 수 없습니다.');
-      const now = clock();
-      rentals.update(rental.id, {
-        status: next.code,
-        updatedAt: now,
-        history: [...rental.history, historyEntry(next.code, user.uid, now)],
-      });
-      equipment.update(item.id, {
-        currentRentalId: null,
-        reservedCount: (item.reservedCount || 0) + current.reservationDelta(next),
-        rentCount: (item.rentCount || 0) + 1,
-        updatedAt: now,
-      });
-      return next.code;
+  updateRelated(repos, { related: item, current, next, now }) {
+    repos.equipment.update(item.id, {
+      currentRentalId: null,
+      reservedCount: (item.reservedCount || 0) + current.reservationDelta(next),
+      rentCount: (item.rentCount || 0) + 1,
+      updatedAt: now,
     });
   }
 }
