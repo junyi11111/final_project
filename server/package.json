@@ -1,0 +1,17 @@
+{
+  "name": "rental-server",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "set-role": "node --env-file-if-exists=.env scripts/set-role.js",
+    "deploy-rules": "node --env-file-if-exists=.env scripts/deploy-rules.js"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "express": "^5.3.0",
+    "firebase-admin": "^14.6.0"
+  }
+}

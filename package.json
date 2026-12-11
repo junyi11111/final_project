@@ -1,0 +1,10 @@
+{
+  "name": "equipment-rental",
+  "version": "1.0.0",
+  "scripts": {},
+  "type": "commonjs",
+  "private": true,
+  "devDependencies": {
+    "firebase-tools": "^15.39.0"
+  }
+}

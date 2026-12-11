@@ -1,0 +1,71 @@
+rules_version = '2';
+
+// 원칙
+// - 상태 변경(신청·승인·거절·취소·수령·반납)과 장비 관리는 서버 API(Admin SDK)만 수행한다.
+//   Admin SDK는 Rules를 거치지 않으므로, 클라이언트의 해당 쓰기는 여기서 모두 막는다.
+// - 프런트에서 직접 하는 일: 본인 프로필 CRUD 일부, 본인 관심 장비 CRUD, 본인 신청 조회·메모 수정.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    function validName(n) { return n is string && n.size() > 0 && n.size() <= 30; }
+
+    // 사용자 프로필
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      // 가입 시 본인 문서 생성. role은 반드시 'user' (스스로 관리자가 될 수 없음)
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+        && request.resource.data.role == 'user'
+        && request.resource.data.email == request.auth.token.email
+        && validName(request.resource.data.displayName)
+        && request.resource.data.createdAt == request.time;
+      // 이름만 수정 가능
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+        && validName(request.resource.data.displayName);
+      allow delete: if false;
+
+      // 관심 장비: 본인만 전체 CRUD
+      match /favorites/{equipmentId} {
+        allow read, delete: if isSelf(uid);
+        allow create, update: if isSelf(uid)
+          && request.resource.data.keys().hasOnly(['equipmentName', 'note', 'createdAt'])
+          && request.resource.data.equipmentName is string
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 100
+          && request.resource.data.createdAt is timestamp;
+      }
+    }
+
+    // 장비: 로그인 사용자 조회, 쓰기는 서버 API만
+    match /equipment/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // 대여 신청
+    match /rentals/{id} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // 생성·상태 변경·삭제는 서버 API만
+      allow create, delete: if false;
+      // 신청 상태(REQUESTED)인 본인 건의 메모만 수정 가능
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'REQUESTED'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memo'])
+        && request.resource.data.memo is string
+        && request.resource.data.memo.size() <= 200;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

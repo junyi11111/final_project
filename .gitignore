@@ -1,0 +1,22 @@
+# dependencies / build
+node_modules/
+dist/
+coverage/
+
+# secrets — never commit
+*firebase-key*.json
+*serviceAccount*.json
+*.pem
+.env
+.env.*
+!.env.example
+secrets/
+
+# firebase emulator / logs
+*.log
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.firebase/
+
+.DS_Store
