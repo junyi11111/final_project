@@ -8,6 +8,7 @@
   --primary-ink: #ffffff;
   --danger: #c2392f;
   --success: #1f7a4d;
+  --serif: 'Playfair Display', 'Times New Roman', serif;
   font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -21,15 +22,32 @@ h3 { font-size: 1.05rem; }
 p { margin: .25rem 0; }
 
 .layout main { max-width: 1080px; margin: 0 auto; padding: 1rem; }
-.topbar {
-  display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center;
-  padding: .75rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line);
+.layout main.full { max-width: none; padding: 0; }
+
+/* ---------- 상단 바 (템플릿 배치: 왼쪽 메뉴 / 가운데 로고 / 오른쪽 사용자) ---------- */
+.site-header {
+  position: sticky; top: 0; z-index: 50;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  height: 64px; padding: 0 clamp(16px, 8.5vw, 102px);
+  background: var(--surface);
 }
-.brand { font-size: 1.1rem; }
-.topbar nav { display: flex; gap: .25rem; flex-wrap: wrap; }
-.topbar nav a { padding: .35rem .7rem; border-radius: 6px; color: var(--text); text-decoration: none; }
-.topbar nav a.active { background: #e8eefc; color: var(--primary); font-weight: 600; }
-.who { margin-left: auto; display: flex; gap: .5rem; align-items: center; font-size: .9rem; }
+.site-nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+.site-nav a {
+  font-family: 'Helvetica Neue', Helvetica, Arial, 'Apple SD Gothic Neo', sans-serif;
+  font-size: 15px; color: var(--text); text-decoration: none; letter-spacing: -0.01em;
+}
+.site-nav a.active { text-decoration: underline; text-underline-offset: 5px; }
+.site-logo {
+  font-family: var(--serif); font-weight: 500; font-size: 32px; letter-spacing: -0.04em;
+  color: var(--text); text-decoration: none; white-space: nowrap; line-height: 1;
+}
+.site-user { display: flex; gap: .5rem; justify-content: flex-end; align-items: center; }
+.box-btn {
+  font-size: 14px; padding: .35rem .8rem; border: 1px solid var(--text); border-radius: 0;
+  background: var(--surface); color: var(--text); text-decoration: none; line-height: 1.4;
+  white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis;
+}
+.box-btn:hover { background: var(--text); color: var(--surface); }
 
 button {
   font: inherit; border-radius: 6px; padding: .45rem .9rem; cursor: pointer;
@@ -86,6 +104,16 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
 .auth { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: .75rem; }
 .auth .tabs button { flex: 1; }
 
-@media (max-width: 640px) {
-  .who { margin-left: 0; }
+@media (max-width: 860px) {
+  .site-header {
+    grid-template-columns: 1fr auto; grid-template-areas: 'logo user' 'nav nav';
+    height: auto; padding-top: .6rem; padding-bottom: .6rem; row-gap: .5rem;
+  }
+  .site-logo { grid-area: logo; font-size: 22px; }
+  .site-user { grid-area: user; }
+  .site-nav { grid-area: nav; }
+}
+@media (max-width: 420px) {
+  .site-logo { font-size: 18px; }
+  .box-btn { font-size: 13px; padding: .3rem .55rem; }
 }
