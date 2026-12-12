@@ -102,7 +102,7 @@ await uow.run(async ({ rentals, equipment }) => {
 | 에뮬레이터, 기존 테스트 | `npm test` | 리팩터링 전 55개 그대로 통과 | 통과 |
 | 신청 1건(REQUESTED), 장비 저장 시 실패하도록 감싼 **실제 Firestore** 트랜잭션 | 관리자 승인 | 500, 신청은 REQUESTED·이력 1개 그대로, 장비 reservedCount 0 | 통과 |
 | 같은 조건 | 사용자 신청 | 500, 신청 문서 0개, 장비 requestCount 0 | 통과 |
-| 메모리 UoW, 대여 중(RENTED) 1건 | 반납 중 장비 저장 실패 주입 | 500, 상태 RENTED·currentRentalId·rentCount 유지 | 통과 |
+| 메모리 UoW, 대여 중(RENTED) 1건 | 반납 중 장비 저장 실패 주입 | 500, 상태 RENTED·rentedCount·rentCount 유지 | 통과 |
 | 메모리 UoW | 작업 중 예외 | 생성·수정 모두 미반영 | 통과 |
 | 메모리 UoW | 같은 사용자의 겹치는 신청 2개 동시 전송 | 201 + 409, 1건만 저장 | 통과 |
 | **합계** | | | **62개 통과** (기존 55 + 신규 7) |

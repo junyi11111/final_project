@@ -19,6 +19,13 @@ function newRequestId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+// 지금 보관 중인(빌려 갈 수 있는) 수량 = 총 수량 − 대여 중
+function remainingLabel(item) {
+  const total = item.quantity || 1
+  const left = Math.max(0, total - (item.rentedCount || 0))
+  return left === 0 ? `모두 대여 중 (0 / ${total})` : `남은 수량 ${left} / ${total}`
+}
+
 export default function EquipmentPage({ user }) {
   const [items, setItems] = useState([])
   const [favorites, setFavorites] = useState({})
@@ -29,7 +36,7 @@ export default function EquipmentPage({ user }) {
   const [form, setForm] = useState({ startDate: '', endDate: '', purpose: '', requestId: '' })
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
-  const [schedule, setSchedule] = useState({ loading: false, booked: [], mine: [] })
+  const [schedule, setSchedule] = useState({ loading: false, quantity: 1, full: [], mine: [] })
 
   async function load() {
     setLoading(true)
@@ -80,22 +87,22 @@ export default function EquipmentPage({ user }) {
   // 예약된 기간은 서버가 날짜만 알려 준다 (다른 사람의 신청 문서는 Rules상 읽을 수 없음)
   // silent: 달력을 연 상태에서 다시 불러올 때는 '불러오는 중' 표시 없이 바꾼다
   async function loadSchedule(id, { silent = false } = {}) {
-    if (!silent) setSchedule({ loading: true, booked: [], mine: [] })
+    if (!silent) setSchedule({ loading: true, quantity: 1, full: [], mine: [] })
     try {
-      const { booked, mine } = await api.getSchedule(id)
+      const { quantity, full, mine } = await api.getSchedule(id)
       if (openIdRef.current !== id) return // 그 사이 다른 물품을 열었으면 무시
-      setSchedule({ loading: false, booked, mine })
+      setSchedule({ loading: false, quantity, full, mine })
       // 이미 고른 기간이 새로 예약되었으면 선택을 풀고 알려 준다
       setForm((f) => {
         if (!f.startDate) return f
-        const check = checkRange(f.startDate, f.endDate || f.startDate, { today: todayKST(), booked, mine })
+        const check = checkRange(f.startDate, f.endDate || f.startDate, { today: todayKST(), booked: full, mine })
         if (check.ok) return f
-        setFormError(`선택한 기간이 방금 예약되었습니다. ${check.reason}`)
+        setFormError(`선택한 기간의 수량이 방금 모두 예약되었습니다. ${check.reason}`)
         return { ...f, startDate: '', endDate: '' }
       })
     } catch (err) {
       if (silent) return // 자동 새로고침 실패는 조용히 넘기고 다음 주기에 다시 시도
-      setSchedule({ loading: false, booked: [], mine: [] })
+      setSchedule({ loading: false, quantity: 1, full: [], mine: [] })
       setFormError(toUserMessage(err, '예약 현황을 불러오지 못했습니다.'))
     }
   }
@@ -167,8 +174,7 @@ export default function EquipmentPage({ user }) {
               </div>
               <h3 className="item-name">{item.name}</h3>
               <p className="item-meta">
-                {item.category} · {!item.active ? '대여 중지' : item.currentRentalId ? '대여 중' : '보관 중'}
-                {item.reservedCount ? ` · 예약 ${item.reservedCount}건` : ''}
+                {item.category} · {!item.active ? '대여 중지' : remainingLabel(item)}
               </p>
               <p className="item-desc" title={item.description || undefined}>{item.description}</p>
               {!item.active ? (
@@ -176,13 +182,14 @@ export default function EquipmentPage({ user }) {
               ) : openId === item.id ? (
                 <form className="item-form" onSubmit={(e) => submit(e, item)}>
                   {schedule.loading ? <p className="muted small">예약 현황을 불러오는 중…</p> : (
-                    <DateRangePicker value={form} booked={schedule.booked} mine={schedule.mine}
+                    <DateRangePicker value={form} booked={schedule.full} mine={schedule.mine}
                       onChange={(range) => setForm({ ...form, ...range })} onReason={setFormError} />
                   )}
                   <p className="drp-summary">
                     {form.startDate
                       ? `${form.startDate} ~ ${form.endDate || form.startDate} (최대 7일, 종료일을 누르지 않으면 하루)`
                       : '시작일과 종료일을 차례로 눌러 주세요.'}
+                    <br />총 {schedule.quantity}개 · 1인 1개 대여
                   </p>
                   <label>대여 목적<input value={form.purpose} maxLength={200}
                     onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="예: 동아리 행사" /></label>

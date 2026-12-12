@@ -9,7 +9,8 @@
     "deploy-rules": "node --env-file-if-exists=.env scripts/deploy-rules.js",
     "test:run": "FIREBASE_PROJECT_ID=demo-rental vitest run",
     "reset-data": "node --env-file-if-exists=.env scripts/reset-data.js",
-    "cleanup-smoke": "node --env-file-if-exists=.env scripts/cleanup-smoke.js"
+    "cleanup-smoke": "node --env-file-if-exists=.env scripts/cleanup-smoke.js",
+    "migrate-quantity": "node --env-file-if-exists=.env scripts/migrate-quantity.js"
   },
   "type": "module",
   "private": true,

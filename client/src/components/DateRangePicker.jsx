@@ -44,7 +44,7 @@ export default function DateRangePicker({ value, onChange, booked = [], mine = [
                 return (
                   <td key={j}>
                     <button type="button" className={cls} disabled={st !== 'free'} onClick={() => pick(d)}
-                      aria-label={`${d}${st === 'booked' ? ' 예약됨' : st === 'mine' ? ' 내 신청' : ''}`}
+                      aria-label={`${d}${st === 'booked' ? ' 마감' : st === 'mine' ? ' 내 신청' : ''}`}
                       aria-pressed={Boolean(selected(d))}>
                       {+d.slice(8)}
                     </button>
@@ -56,7 +56,7 @@ export default function DateRangePicker({ value, onChange, booked = [], mine = [
         </tbody>
       </table>
       <p className="drp-legend">
-        <span><i className="lg lg-booked" />예약됨</span>
+        <span><i className="lg lg-booked" />마감(남은 수량 없음)</span>
         <span><i className="lg lg-mine" />내 신청</span>
         <span><i className="lg lg-sel" />선택</span>
       </p>

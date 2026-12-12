@@ -16,7 +16,7 @@ let logs;
 
 beforeEach(() => {
   uow = new InMemoryUnitOfWork({
-    equipment: { cam: { name: '카메라', active: true, requestCount: 0, reservedCount: 0, rentCount: 0, currentRentalId: null } },
+    equipment: { cam: { name: '카메라', active: true, requestCount: 0, reservedCount: 0, rentCount: 0, rentedCount: 0 } },
   });
   logs = [];
   bus = new CommandBus({ uow, clock: () => NOW, logger: { info: (m) => logs.push(m) } });
@@ -34,7 +34,7 @@ describe('대여 명령 (Command)', () => {
     const { rentals, equipment } = uow.snapshot();
     expect(rentals.r1.history.map((h) => h.status)).toEqual(['REQUESTED', 'APPROVED', 'RENTED', 'RETURNED']);
     expect(rentals.r1.updatedAt).toEqual(NOW); // 주입한 clock 사용
-    expect(equipment.cam).toMatchObject({ rentCount: 1, reservedCount: 0, currentRentalId: null });
+    expect(equipment.cam).toMatchObject({ rentCount: 1, reservedCount: 0, rentedCount: 0 });
   });
 
   it('명령은 실행 사용자(context.user)로 권한을 판단한다: 다른 사람의 취소는 403', async () => {

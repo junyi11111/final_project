@@ -41,7 +41,7 @@ export async function seedEquipment(id, data = {}) {
   const now = Timestamp.now();
   await db().collection('equipment').doc(id).set({
     name: `장비 ${id}`, category: '촬영', description: '', active: true,
-    requestCount: 0, reservedCount: 0, rentCount: 0, currentRentalId: null,
+    requestCount: 0, reservedCount: 0, rentCount: 0, rentedCount: 0,
     createdAt: now, updatedAt: now, ...data,
   });
 }

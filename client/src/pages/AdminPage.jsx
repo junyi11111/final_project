@@ -21,7 +21,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(null)
-  const [newItem, setNewItem] = useState({ name: '', category: '', description: '' })
+  const [newItem, setNewItem] = useState({ name: '', category: '', description: '', quantity: 1 })
   const [editing, setEditing] = useState(null)
   const [sortKey, setSortKey] = useState(DEFAULT_SORT)
 
@@ -75,7 +75,7 @@ export default function AdminPage() {
     if (!newItem.name.trim() || !newItem.category.trim()) return setError('장비 이름과 분류를 입력해 주세요.')
     const ok = await run('new', () => api.createEquipment(newItem))
     if (ok) {
-      setNewItem({ name: '', category: '', description: '' })
+      setNewItem({ name: '', category: '', description: '', quantity: 1 })
       notifications.success('장비를 등록했습니다.')
     }
   }
@@ -83,7 +83,8 @@ export default function AdminPage() {
   async function saveEdit(e) {
     e.preventDefault()
     const { id, name, category, description } = editing
-    const ok = await run(id, () => api.updateEquipment(id, { name, category, description }))
+    const quantity = Number(editing.quantity)
+    const ok = await run(id, () => api.updateEquipment(id, { name, category, description, quantity }))
     if (ok) {
       setEditing(null)
       notifications.success('장비 정보를 수정했습니다.')
@@ -151,6 +152,10 @@ export default function AdminPage() {
         <input placeholder="장비 이름" value={newItem.name} onChange={(e) => setNewItem({ ...newItem, name: e.target.value })} />
         <input placeholder="분류 (예: 스포츠)" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
         <input placeholder="설명" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
+        <label className="inv-qty">수량
+          <input type="number" min="1" max="99" value={newItem.quantity}
+            onChange={(e) => setNewItem({ ...newItem, quantity: Number(e.target.value) })} />
+        </label>
         <button className="box-dark" disabled={busy === 'new'}>장비 등록</button>
       </form>
       <ul className="mine-list">
@@ -162,17 +167,23 @@ export default function AdminPage() {
                 <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} aria-label="장비 이름" />
                 <input value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })} aria-label="분류" />
                 <input value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} aria-label="설명" />
+                <label className="inv-qty">수량
+                  <input type="number" min="1" max="99" value={editing.quantity}
+                    onChange={(e) => setEditing({ ...editing, quantity: e.target.value })} />
+                </label>
               </div>
             ) : (
               <div className="mine-info">
                 <h3 className="mine-name">{item.name}</h3>
                 <p className="mine-purpose">{item.category}{item.description ? ` · ${item.description}` : ''}</p>
-                <p className="muted small">대여 {item.rentCount || 0}회 · 신청 {item.requestCount || 0}회</p>
+                <p className="muted small">
+                  수량 {item.quantity || 1}개 · 대여 중 {item.rentedCount || 0}개 · 승인 {item.reservedCount || 0}건 · 대여 {item.rentCount || 0}회 · 신청 {item.requestCount || 0}회
+                </p>
               </div>
             )}
             <div className="mine-side">
-              <span className={`status-pill ${!item.active ? 'CANCELLED' : item.currentRentalId ? 'RENTED' : 'REQUESTED'}`}>
-                {!item.active ? '비활성' : item.currentRentalId ? '대여 중' : '보관 중'}
+              <span className={`status-pill ${!item.active ? 'CANCELLED' : (item.rentedCount || 0) >= (item.quantity || 1) ? 'RENTED' : 'REQUESTED'}`}>
+                {!item.active ? '비활성' : `남은 ${(item.quantity || 1) - (item.rentedCount || 0)} / ${item.quantity || 1}`}
               </span>
               {editing?.id === item.id ? (
                 <div className="admin-actions">
@@ -181,7 +192,7 @@ export default function AdminPage() {
                 </div>
               ) : (
                 <div className="admin-actions">
-                  <button className="text-btn" onClick={() => setEditing(item)}>수정</button>
+                  <button className="text-btn" onClick={() => setEditing({ ...item, quantity: item.quantity || 1 })}>수정</button>
                   <button className={`text-btn ${item.active ? 'danger-text' : ''}`} disabled={busy === item.id}
                     onClick={() => run(item.id, () => api.updateEquipment(item.id, { active: !item.active }))}>
                     {item.active ? '비활성화' : '다시 활성화'}

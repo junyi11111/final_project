@@ -3,7 +3,7 @@
 //   BASE_URL=http://127.0.0.1:3000 DEMO_PASSWORD=... node --env-file=.env.local scripts/smoke-test.mjs
 // 필요한 계정: admin@rental.test(관리자, set-role로 지정), user1@rental.test, user2@rental.test
 // 계정이 없으면 user1/user2는 자동 가입한다.
-// 만드는 신청의 목적에는 '[smoke]'가 붙는다. 실행 후 server 폴더에서 npm run cleanup-smoke 로 지운다
+// 전용 물품 '[smoke] 테스트 물품'을 만들고, 신청의 목적에는 '[smoke]'가 붙는다. 실행 후 server 폴더에서 npm run cleanup-smoke 로 지운다
 // (Rules상 클라이언트는 신청을 삭제할 수 없으므로 Admin SDK 스크립트로 정리).
 import { initializeApp, deleteApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth'
@@ -63,7 +63,11 @@ const rid = () => crypto.randomUUID()
 const admin = await session('admin@rental.test', '관리자')
 const u1 = await session('user1@rental.test', '김학생')
 const u2 = await session('user2@rental.test', '이학생')
-const EQ = 'umbrella-01'
+// 스모크 테스트 전용 물품(수량 1개)을 관리자 API로 만들어 사용한다 → 실제 물품 데이터는 건드리지 않음
+// (이름이 '[smoke]'로 시작 → 실행 후 npm run cleanup-smoke 가 신청과 함께 삭제)
+const created = await admin.api('POST', '/api/equipment', { name: '[smoke] 테스트 물품', category: '테스트', quantity: 1 })
+if (created.status !== 201) throw new Error('스모크 물품 생성 실패: ' + JSON.stringify(created.body))
+const EQ = created.body.id
 // 매 실행마다 다른 기간을 써서 이전 실행 결과와 겹치지 않게 한다
 const base = 20 + Math.floor(Math.random() * 300)
 
@@ -123,7 +127,7 @@ check('기간이 겹치는 건 승인 → 409 PERIOD_CONFLICT', r.status === 409
 r = await u2.api('POST', '/api/rentals', { requestId: rid(), equipmentId: EQ, startDate: day(base + 1), endDate: day(base + 1), purpose: '[smoke] 예약된 기간' })
 check('승인된 기간에 새 신청 → 409 PERIOD_UNAVAILABLE', r.status === 409 && r.body.error?.code === 'PERIOD_UNAVAILABLE', JSON.stringify(r.body))
 r = await u2.api('GET', `/api/equipment/${EQ}/schedule`)
-check('예약 현황에 승인 기간 표시 (신청자 정보 없음)', r.status === 200 && r.body.booked?.some((x) => x.startDate === day(base)) && !JSON.stringify(r.body).includes(u1.uid), JSON.stringify(r.body))
+check('예약 현황에 마감 기간 표시 (수량 1, 신청자 정보 없음)', r.status === 200 && r.body.quantity === 1 && r.body.full?.some((x) => x.startDate === day(base)) && !JSON.stringify(r.body).includes(u1.uid), JSON.stringify(r.body))
 check('승인 후 메모 수정 → Rules 거절', await denied(updateDoc(doc(u1.db, 'rentals', id1), { memo: '변경' })))
 r = await admin.api('POST', `/api/rentals/${id2}/reject`, { reason: '기간 중복' })
 check('관리자 거절 → 200', r.status === 200, JSON.stringify(r.body))
@@ -138,13 +142,13 @@ check('승인 상태에서 반납 → 409', r.status === 409)
 r = await admin.api('POST', `/api/rentals/${id1}/pickup`)
 check('수령 처리 → 200', r.status === 200, JSON.stringify(r.body))
 let eq = (await getDoc(doc(admin.db, 'equipment', EQ))).data()
-check('장비 currentRentalId 반영', eq.currentRentalId === id1)
+check('장비 rentedCount 1 (대여 중)', eq.rentedCount === 1, `rentedCount=${eq.rentedCount}`)
 r = await u1.api('POST', `/api/rentals/${id1}/cancel`)
 check('대여 중 취소 → 409', r.status === 409)
 r = await admin.api('POST', `/api/rentals/${id1}/return`)
 check('반납 확인 → 200', r.status === 200, JSON.stringify(r.body))
 eq = (await getDoc(doc(admin.db, 'equipment', EQ))).data()
-check('장비 currentRentalId 해제', eq.currentRentalId === null)
+check('장비 rentedCount 0 (반납)', eq.rentedCount === 0, `rentedCount=${eq.rentedCount}`)
 check('장비 rentCount +1', eq.rentCount === (eqBefore.rentCount || 0) + 1, `${eqBefore.rentCount} → ${eq.rentCount}`)
 check('장비 reservedCount 원래대로', eq.reservedCount === eqBefore.reservedCount, `${eqBefore.reservedCount} → ${eq.reservedCount}`)
 const final = (await getDoc(doc(u1.db, 'rentals', id1))).data()

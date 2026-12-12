@@ -43,7 +43,6 @@ erDiagram
   users ||--o{ favorites : "하위 컬렉션"
   users ||--o{ rentals : "userId"
   equipment ||--o{ rentals : "equipmentId"
-  equipment ||--o| rentals : "currentRentalId (대여 중인 건)"
   users {
     string uid PK "문서 id = Auth UID"
     string email
@@ -64,10 +63,11 @@ erDiagram
     string description
     string imageUrl
     bool active "삭제 대신 비활성화"
+    int quantity "총 수량 (1~99)"
     int requestCount
     int reservedCount "승인·대여 중 건수"
     int rentCount "반납 완료 횟수"
-    string currentRentalId "대여 중인 신청 id 또는 null"
+    int rentedCount "지금 대여 중(밖에 나간) 개수"
     timestamp createdAt
     timestamp updatedAt
   }
@@ -93,7 +93,7 @@ erDiagram
 |---|---|
 | 신청 문서 id = `requestId` | 같은 요청이 두 번 와도 문서가 하나만 생김 (중복 요청 방지) |
 | 신청에 `equipmentName`·`userName` 복사 | 목록 화면에서 추가 조회 없이 표시. 물품 이름이 바뀌어도 신청 당시 이름 보존 |
-| 물품 `currentRentalId`, `reservedCount` | 수령 시 "이전 대여 미반납"을 한 문서로 판단, 관리자 화면 집계 |
+| 물품 `quantity`, `rentedCount`, `reservedCount` | 물품마다 여러 개(1인 1개). 날짜별로 승인·대여 중인 수가 `quantity`에 닿으면 그날은 마감. 수령 시 `rentedCount < quantity`(실물이 남아 있음)를 한 문서로 판단 |
 | 상태 `history` 배열 | 누가 언제 어떤 상태로 바꿨는지 기록 |
 | 관심 물품은 `users/{uid}/favorites` 하위 | 본인 데이터 경로가 명확해 Rules가 단순 (`isSelf(uid)`) |
 | 물품·신청은 삭제하지 않음 | 신청 이력이 물품을 참조. 물품은 비활성화, 신청은 취소·거절 상태로 보존 |
@@ -137,12 +137,12 @@ match /users/{uid} {
 
 ```mermaid
 stateDiagram-v2
-  [*] --> REQUESTED : 신청 (로그인 사용자) · 승인·대여 중 기간과 겹치지 않음
-  REQUESTED --> APPROVED : 승인 (관리자) · 기간 겹침 없음 · 활성 물품
+  [*] --> REQUESTED : 신청 (로그인 사용자) · 기간 중 남은 수량 있음
+  REQUESTED --> APPROVED : 승인 (관리자) · 기간 중 남은 수량 있음 · 활성 물품
   REQUESTED --> REJECTED : 거절 (관리자) · 사유 필수
   REQUESTED --> CANCELLED : 취소 (본인)
   APPROVED --> CANCELLED : 취소 (본인)
-  APPROVED --> RENTED : 수령 (관리자) · 이전 대여 반납됨
+  APPROVED --> RENTED : 수령 (관리자) · 보관 중인 실물 있음
   RENTED --> RETURNED : 반납 (관리자)
   RETURNED --> [*]
   CANCELLED --> [*]
@@ -154,8 +154,8 @@ stateDiagram-v2
 | 신청 | `requestCount +1` |
 | 승인 | `reservedCount +1` |
 | 승인 → 취소 | `reservedCount −1` |
-| 수령 | `currentRentalId = 신청 id` |
-| 반납 | `currentRentalId = null`, `reservedCount −1`, `rentCount +1` |
+| 수령 | `rentedCount +1` (모두 나가 있으면 409) |
+| 반납 | `rentedCount −1`, `reservedCount −1`, `rentCount +1` |
 
 신청 문서와 물품 문서는 항상 **하나의 트랜잭션**에서 함께 바뀝니다. 상태별 허용 동작은 State 패턴(`server/src/domain/rentalState.js`)이 결정합니다.
 
@@ -166,15 +166,15 @@ stateDiagram-v2
 | 메서드 · 경로 | 주체 | 요청 본문 | 성공 | 대표 오류 |
 |---|---|---|---|---|
 | `GET /api/health` | 누구나 | — | 200 `{ok}` | — |
-| `GET /api/equipment/:id/schedule` | 로그인 사용자 | — | 200 `{booked:[{startDate,endDate}], mine:[…]}` — 승인·대여 중 기간(날짜만, 신청자 정보 없음)과 본인 진행 중 신청 | 401, 404 |
-| `POST /api/rentals` | 로그인 사용자 | `requestId, equipmentId, startDate, endDate, purpose` | 201 `{id}` / 같은 요청 재전송 200 `{id, duplicate:true}` | 400 INVALID_INPUT·INVALID_PERIOD, 404, 409 EQUIPMENT_INACTIVE·PERIOD_UNAVAILABLE(승인·대여 중 기간과 겹침)·DUPLICATE_REQUEST |
+| `GET /api/equipment/:id/schedule` | 로그인 사용자 | — | 200 `{quantity, full:[{startDate,endDate}], mine:[…]}` — 남은 수량이 없는 날짜 구간(날짜만, 신청자 정보 없음)과 본인 진행 중 신청 | 401, 404 |
+| `POST /api/rentals` | 로그인 사용자 | `requestId, equipmentId, startDate, endDate, purpose` | 201 `{id}` / 같은 요청 재전송 200 `{id, duplicate:true}` | 400 INVALID_INPUT·INVALID_PERIOD, 404, 409 EQUIPMENT_INACTIVE·PERIOD_UNAVAILABLE(기간 중 남은 수량 없음)·DUPLICATE_REQUEST(1인 1개) |
 | `POST /api/rentals/:id/approve` | 관리자 | — | 200 `{id, status}` | 403, 404, 409 INVALID_STATE·PERIOD_CONFLICT·EQUIPMENT_INACTIVE |
 | `POST /api/rentals/:id/reject` | 관리자 | `reason` | 200 | 400(사유 없음), 403, 409 INVALID_STATE |
 | `POST /api/rentals/:id/cancel` | 신청한 본인 | — | 200 | 403(타인), 409 INVALID_STATE |
 | `POST /api/rentals/:id/pickup` | 관리자 | — | 200 | 403, 409 INVALID_STATE·EQUIPMENT_IN_USE |
 | `POST /api/rentals/:id/return` | 관리자 | — | 200 | 403, 409 INVALID_STATE |
-| `POST /api/equipment` | 관리자 | `name, category, description?, active?` | 201 `{id}` | 400, 403 |
-| `PATCH /api/equipment/:id` | 관리자 | 바꿀 필드 | 200 | 400, 403, 404, 409 EQUIPMENT_IN_USE(대여 중 비활성화) |
+| `POST /api/equipment` | 관리자 | `name, category, description?, quantity?(1~99), active?` | 201 `{id}` | 400, 403 |
+| `PATCH /api/equipment/:id` | 관리자 | 바꿀 필드 | 200 | 400, 403, 404, 409 EQUIPMENT_IN_USE(대여 중 비활성화)·QUANTITY_TOO_LOW(승인된 수보다 적게) |
 | 그 외 `/api/*` | — | — | — | 404 NOT_FOUND |
 
 서버 처리 순서 (승인 예):
@@ -189,7 +189,7 @@ sequenceDiagram
   S->>F: users/{uid} 조회 → role=admin 확인 (아니면 403)
   S->>F: 트랜잭션 시작
   F-->>S: 신청 r1, 물품, 같은 물품의 신청들 (읽기)
-  Note over S: State: REQUESTED.approve() → APPROVED (아니면 409)<br/>기간 겹침·비활성 물품 검사 (409)
+  Note over S: State: REQUESTED.approve() → APPROVED (아니면 409)<br/>날짜별 남은 수량·비활성 물품 검사 (409)
   S->>F: 신청 status·history, 물품 reservedCount 쓰기
   F-->>S: 커밋 (동시 변경 시 재시도)
   S-->>B: 200 {status: APPROVED}

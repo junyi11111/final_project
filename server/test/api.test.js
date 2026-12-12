@@ -152,11 +152,11 @@ describe('상태 전이', () => {
     expect((await getDoc('equipment', 'cam')).reservedCount).toBe(1);
 
     expect((await asAdmin('POST', `/api/rentals/${id}/pickup`)).status).toBe(200);
-    expect((await getDoc('equipment', 'cam')).currentRentalId).toBe(id);
+    expect((await getDoc('equipment', 'cam')).rentedCount).toBe(1);
 
     expect((await asAdmin('POST', `/api/rentals/${id}/return`)).status).toBe(200);
     const eq = await getDoc('equipment', 'cam');
-    expect(eq).toMatchObject({ currentRentalId: null, reservedCount: 0, rentCount: 1 });
+    expect(eq).toMatchObject({ rentedCount: 0, reservedCount: 0, rentCount: 1 });
     const rental = await getDoc('rentals', id);
     expect(rental.status).toBe('RETURNED');
     expect(rental.history.map((h) => h.status)).toEqual(['REQUESTED', 'APPROVED', 'RENTED', 'RETURNED']);
@@ -239,7 +239,7 @@ describe('기간 겹침과 동시 처리', () => {
     expect((await getDoc('equipment', 'cam')).reservedCount).toBe(1);
   });
 
-  it('이전 대여가 반납되지 않으면 다음 건을 수령 처리할 수 없다', async () => {
+  it('수량 1개: 이전 대여가 반납되지 않으면 다음 건을 수령 처리할 수 없다', async () => {
     const a = await createRental(asAlice, { startDate: day(1), endDate: day(2) });
     const b = await createRental(asBob, { startDate: day(3), endDate: day(4) });
     await asAdmin('POST', `/api/rentals/${a}/approve`);
@@ -290,6 +290,76 @@ describe('요청 형식', () => {
   });
 });
 
+describe('수량 (물품 여러 개 · 1인 1개)', () => {
+  beforeEach(() => seedEquipment('ball', { quantity: 2 }));
+  const ball = (o) => ({ equipmentId: 'ball', ...o });
+
+  it('수량 2개: 같은 기간 2명까지 승인, 3번째는 신청 단계에서 PERIOD_UNAVAILABLE', async () => {
+    const a = await createRental(asAlice, ball({ startDate: day(3), endDate: day(5) }));
+    const b = await createRental(asBob, ball({ startDate: day(4), endDate: day(6) }));
+    expect((await asAdmin('POST', `/api/rentals/${a}/approve`)).status).toBe(200);
+    expect((await asAdmin('POST', `/api/rentals/${b}/approve`)).status).toBe(200);
+    expect((await getDoc('equipment', 'ball')).reservedCount).toBe(2);
+
+    const res = await asAdmin('POST', '/api/rentals', request(ball({ startDate: day(5), endDate: day(5) })));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_UNAVAILABLE');
+    expect(res.body.error.message).toContain('총 2개');
+    // 한 개만 나간 날(3일·6일)은 신청 가능
+    expect((await asAdmin('POST', '/api/rentals', request(ball({ startDate: day(6), endDate: day(6) })))).status).toBe(201);
+    // 예약 현황: 2개 모두 나간 날(4~5일)만 full
+    const view = await asAdmin('GET', '/api/equipment/ball/schedule');
+    expect(view.body).toMatchObject({ quantity: 2, full: [{ startDate: day(4), endDate: day(5) }] });
+  });
+
+  it('수량 2개: 신청 상태 3건이 겹치면 2건까지만 승인, 3번째 승인은 PERIOD_CONFLICT', async () => {
+    const ids = [];
+    for (const as of [asAlice, asBob, asAdmin]) ids.push(await createRental(as, ball({ startDate: day(3), endDate: day(4) })));
+    expect((await asAdmin('POST', `/api/rentals/${ids[0]}/approve`)).status).toBe(200);
+    expect((await asAdmin('POST', `/api/rentals/${ids[1]}/approve`)).status).toBe(200);
+    const res = await asAdmin('POST', `/api/rentals/${ids[2]}/approve`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_CONFLICT');
+    expect((await getDoc('rentals', ids[2])).status).toBe('REQUESTED');
+  });
+
+  it('1인 1개: 수량이 남아도 본인 진행 중 신청과 겹치면 DUPLICATE_REQUEST', async () => {
+    await createRental(asAlice, ball({ startDate: day(3), endDate: day(4) }));
+    const res = await asAlice('POST', '/api/rentals', request(ball({ startDate: day(4), endDate: day(5) })));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('DUPLICATE_REQUEST');
+  });
+
+  it('수량 2개: 동시에 2개 수령 가능, rentedCount가 늘고 반납 시 줄어든다', async () => {
+    const a = await createRental(asAlice, ball({ startDate: day(1), endDate: day(2) }));
+    const b = await createRental(asBob, ball({ startDate: day(1), endDate: day(2) }));
+    for (const id of [a, b]) await asAdmin('POST', `/api/rentals/${id}/approve`);
+    for (const id of [a, b]) expect((await asAdmin('POST', `/api/rentals/${id}/pickup`)).status).toBe(200);
+    expect((await getDoc('equipment', 'ball')).rentedCount).toBe(2);
+    await asAdmin('POST', `/api/rentals/${a}/return`);
+    expect(await getDoc('equipment', 'ball')).toMatchObject({ rentedCount: 1, reservedCount: 1, rentCount: 1 });
+  });
+
+  it('관리자 수량 입력: 1~99 정수만, 승인된 수보다 적게 줄일 수 없음', async () => {
+    for (const quantity of [0, 1.5, '3', 100]) {
+      expect((await asAdmin('POST', '/api/equipment', { name: '공', category: '스포츠', quantity })).status).toBe(400);
+    }
+    const created = await asAdmin('POST', '/api/equipment', { name: '공', category: '스포츠', quantity: 4 });
+    expect(created.status).toBe(201);
+    expect(await getDoc('equipment', created.body.id)).toMatchObject({ quantity: 4, rentedCount: 0 });
+
+    const a = await createRental(asAlice, ball({ startDate: day(3), endDate: day(4) }));
+    const b = await createRental(asBob, ball({ startDate: day(4), endDate: day(5) }));
+    for (const id of [a, b]) await asAdmin('POST', `/api/rentals/${id}/approve`);
+    const low = await asAdmin('PATCH', '/api/equipment/ball', { quantity: 1 });
+    expect(low.status).toBe(409);
+    expect(low.body.error.code).toBe('QUANTITY_TOO_LOW');
+    expect((await getDoc('equipment', 'ball')).quantity).toBe(2);
+    expect((await asAdmin('PATCH', '/api/equipment/ball', { quantity: 5 })).status).toBe(200);
+    expect((await getDoc('equipment', 'ball')).quantity).toBe(5);
+  });
+});
+
 describe('예약 현황 · 예약된 기간 신청 거절', () => {
   it('승인된 기간과 겹치는 신청은 신청 단계에서 409 PERIOD_UNAVAILABLE, 저장되지 않음', async () => {
     const a = await createRental(asAlice, { startDate: day(3), endDate: day(5) });
@@ -298,7 +368,7 @@ describe('예약 현황 · 예약된 기간 신청 거절', () => {
     const res = await asBob('POST', '/api/rentals', request({ startDate: day(5), endDate: day(6) }));
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('PERIOD_UNAVAILABLE');
-    expect(res.body.error.message).toContain(day(3));
+    expect(res.body.error.message).toContain(day(5)); // 겹치는 날
     expect(await countRentals()).toBe(before);
     expect((await getDoc('equipment', 'cam')).requestCount).toBe(1);
   });
@@ -311,7 +381,7 @@ describe('예약 현황 · 예약된 기간 신청 거절', () => {
     expect((await asBob('POST', '/api/rentals', request({ startDate: day(10), endDate: day(11) }))).status).toBe(201);
   });
 
-  it('예약 현황: 승인·대여 중 기간은 날짜만, 본인 진행 중 신청은 mine으로 (신청자 정보 없음)', async () => {
+  it('예약 현황: 남은 수량이 없는 날짜만, 본인 진행 중 신청은 mine으로 (신청자 정보 없음)', async () => {
     const a = await createRental(asAlice, { startDate: day(3), endDate: day(4) });
     const b = await createRental(asAlice, { startDate: day(6), endDate: day(7) });
     await asAdmin('POST', `/api/rentals/${a}/approve`);
@@ -325,22 +395,24 @@ describe('예약 현황 · 예약된 기간 신청 거절', () => {
     expect(bobView.status).toBe(200);
     expect(bobView.body).toEqual({
       equipmentId: 'cam',
-      booked: [{ startDate: day(3), endDate: day(4) }, { startDate: day(6), endDate: day(7) }],
+      quantity: 1,
+      full: [{ startDate: day(3), endDate: day(4) }, { startDate: day(6), endDate: day(7) }],
       mine: [{ startDate: day(9), endDate: day(9) }],
     });
     expect(JSON.stringify(bobView.body)).not.toContain(alice.uid);
     const aliceView = await asAlice('GET', '/api/equipment/cam/schedule');
-    expect(aliceView.body.mine).toEqual([]); // 승인·대여 중은 booked에만
+    // 본인의 승인·대여 중 건도 mine (1인 1개라 같은 날 다시 신청 불가)
+    expect(aliceView.body.mine).toEqual([{ startDate: day(3), endDate: day(4) }, { startDate: day(6), endDate: day(7) }]);
   });
 
   it('승인 건을 본인이 취소하면 예약 현황에서 바로 빠지고, 그 기간에 다른 사람이 신청할 수 있다', async () => {
     const a = await createRental(asAlice, { startDate: day(3), endDate: day(4) });
     await asAdmin('POST', `/api/rentals/${a}/approve`);
-    expect((await asBob('GET', '/api/equipment/cam/schedule')).body.booked).toEqual([{ startDate: day(3), endDate: day(4) }]);
+    expect((await asBob('GET', '/api/equipment/cam/schedule')).body.full).toEqual([{ startDate: day(3), endDate: day(4) }]);
     expect((await asBob('POST', '/api/rentals', request({ startDate: day(3), endDate: day(3) }))).status).toBe(409);
 
     expect((await asAlice('POST', `/api/rentals/${a}/cancel`)).status).toBe(200);
-    expect((await asBob('GET', '/api/equipment/cam/schedule')).body.booked).toEqual([]);
+    expect((await asBob('GET', '/api/equipment/cam/schedule')).body.full).toEqual([]);
     expect((await getDoc('equipment', 'cam')).reservedCount).toBe(0);
     expect((await asBob('POST', '/api/rentals', request({ startDate: day(3), endDate: day(4) }))).status).toBe(201);
   });
@@ -349,7 +421,7 @@ describe('예약 현황 · 예약된 기간 신청 거절', () => {
     const a = await createRental(asAlice, { startDate: day(3), endDate: day(4) });
     await asAdmin('POST', `/api/rentals/${a}/reject`, { reason: '점검' });
     const view = await asAlice('GET', '/api/equipment/cam/schedule');
-    expect(view.body).toMatchObject({ booked: [], mine: [] });
+    expect(view.body).toMatchObject({ full: [], mine: [] });
   });
 
   it('예약 현황: 비로그인 401, 없는 물품 404', async () => {

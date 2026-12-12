@@ -100,6 +100,11 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
       if (v.length > 300) throw fail(400, 'INVALID_INPUT', '입력값이 너무 깁니다.');
       out[key] = v;
     }
+    if (body.quantity !== undefined) {
+      if (!Number.isInteger(body.quantity) || body.quantity < 1 || body.quantity > 99)
+        throw fail(400, 'INVALID_INPUT', '수량은 1~99 사이의 정수로 입력해 주세요.');
+      out.quantity = body.quantity;
+    }
     if (body.active !== undefined) {
       if (typeof body.active !== 'boolean') throw fail(400, 'INVALID_INPUT', 'active 값이 올바르지 않습니다.');
       out.active = body.active;
