@@ -250,6 +250,13 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 .item-name { font-family: 'Cormorant Garamond', var(--serif); font-weight: 500; font-size: 24px; line-height: 1.2; margin: 0; color: #1d1d1d; }
 .item-meta { margin: 0; font-size: 14px; color: #333; }
 .item-desc { margin: 0; font-size: 13px; color: var(--muted); }
+/* 설명은 한 줄이든 두 줄이든 항상 두 줄 높이를 차지 → 아래 Rental Now 버튼이 옆 칸과 같은 높이에 맞춰진다.
+   세 줄 이상은 두 줄까지만 보이고 말줄임(…) */
+.item-desc {
+  line-height: 1.45; min-height: calc(1.45em * 2); width: 100%;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
 .item-rent {
   margin-top: 10px; border: 0; border-radius: 0; background: #1d1d1d; color: #fff; height: 40px; padding: 0 1.8em;
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px;
