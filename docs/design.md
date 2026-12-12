@@ -1,0 +1,206 @@
+# 설계 문서 — 데이터 구조 · 접근 권한 · API · 상태
+
+두 과목 보고서(초급프로젝트 02장, 웹서비스설계 02장)에 공통으로 쓰는 설계 내용입니다.
+
+## 1. 서비스 구성도
+
+```mermaid
+flowchart LR
+  subgraph Browser[사용자 브라우저 · React]
+    UI[화면 컴포넌트]
+    FA[rentalApi Facade]
+    AD[Firebase Adapter]
+  end
+  subgraph JCloud[JCloud · Ubuntu]
+    NG[Nginx :80<br/>client/dist 제공]
+    API[Express API :3000<br/>pm2]
+  end
+  subgraph Firebase
+    AUTH[Authentication]
+    FS[(Cloud Firestore<br/>+ Security Rules)]
+  end
+  UI -- 화면 요청 --> NG
+  UI -- 로그인·회원가입 --> AUTH
+  UI -- 목록 조회 · 본인 메모/관심 물품/이름 수정 --> FS
+  FA -- /api + ID 토큰 --> NG -- 프록시 --> API
+  API -- 토큰 검증 --> AUTH
+  API -- Admin SDK 트랜잭션 --> FS
+```
+
+| 경로 | 무엇을 | 누가 검사 |
+|---|---|---|
+| 브라우저 → Firestore 직접 | 목록 조회, 본인 프로필 생성·이름 수정, 관심 물품 CRUD, 신청 상태의 본인 메모 수정 | **Security Rules** |
+| 브라우저 → `/api` → Express | 신청 생성, 승인·거절·취소·수령·반납, 물품 등록·수정 | **서버** (토큰 → 권한 → 상태·조건 → 트랜잭션) |
+
+Admin SDK는 Rules를 거치지 않으므로, 서버만 해야 하는 쓰기(신청 생성·상태 변경·물품 쓰기)는 Rules에서 클라이언트에게 모두 막았습니다.
+
+## 2. 데이터 구조 (Firestore)
+
+```mermaid
+erDiagram
+  users ||--o{ favorites : "하위 컬렉션"
+  users ||--o{ rentals : "userId"
+  equipment ||--o{ rentals : "equipmentId"
+  equipment ||--o| rentals : "currentRentalId (대여 중인 건)"
+  users {
+    string uid PK "문서 id = Auth UID"
+    string email
+    string displayName "1~30자"
+    string role "user | admin"
+    timestamp createdAt
+  }
+  favorites {
+    string equipmentId PK "문서 id = 물품 id"
+    string equipmentName
+    string note "100자 이하"
+    timestamp createdAt
+  }
+  equipment {
+    string id PK
+    string name
+    string category
+    string description
+    string imageUrl
+    bool active "삭제 대신 비활성화"
+    int requestCount
+    int reservedCount "승인·대여 중 건수"
+    int rentCount "반납 완료 횟수"
+    string currentRentalId "대여 중인 신청 id 또는 null"
+    timestamp createdAt
+    timestamp updatedAt
+  }
+  rentals {
+    string id PK "화면이 만든 requestId (중복 방지)"
+    string userId FK
+    string userName
+    string equipmentId FK
+    string equipmentName
+    string startDate "YYYY-MM-DD"
+    string endDate "YYYY-MM-DD"
+    string purpose "1~200자"
+    string memo "200자 이하"
+    string status "REQUESTED…RETURNED"
+    string rejectReason
+    array history "[{status, by, at}]"
+    timestamp createdAt
+    timestamp updatedAt
+  }
+```
+
+| 설계 결정 | 이유 |
+|---|---|
+| 신청 문서 id = `requestId` | 같은 요청이 두 번 와도 문서가 하나만 생김 (중복 요청 방지) |
+| 신청에 `equipmentName`·`userName` 복사 | 목록 화면에서 추가 조회 없이 표시. 물품 이름이 바뀌어도 신청 당시 이름 보존 |
+| 물품 `currentRentalId`, `reservedCount` | 수령 시 "이전 대여 미반납"을 한 문서로 판단, 관리자 화면 집계 |
+| 상태 `history` 배열 | 누가 언제 어떤 상태로 바꿨는지 기록 |
+| 관심 물품은 `users/{uid}/favorites` 하위 | 본인 데이터 경로가 명확해 Rules가 단순 (`isSelf(uid)`) |
+| 물품·신청은 삭제하지 않음 | 신청 이력이 물품을 참조. 물품은 비활성화, 신청은 취소·거절 상태로 보존 |
+
+## 3. 접근 권한 표 (Security Rules + 서버)
+
+| 데이터 | 비로그인 | 본인(일반 사용자) | 다른 사용자 | 관리자 | 근거 |
+|---|---|---|---|---|---|
+| `users/{uid}` 읽기 | ✗ | ✓ | ✗ | ✓ | Rules |
+| `users/{uid}` 생성 | ✗ | ✓ (role=`user`, 본인 이메일만) | ✗ | — | Rules |
+| `users/{uid}` 수정 | ✗ | 이름만 | ✗ | ✗ (역할 변경은 `set-role` 스크립트) | Rules |
+| `users/{uid}` 삭제 | ✗ | ✗ | ✗ | ✗ | Rules |
+| `favorites` 전체 CRUD | ✗ | ✓ | ✗ | ✗ | Rules |
+| `equipment` 읽기 | ✗ | ✓ | ✓ | ✓ | Rules |
+| `equipment` 쓰기 | ✗ | ✗ | ✗ | 서버 API로만 | Rules + 서버 `requireAdmin` |
+| `rentals` 읽기 | ✗ | 본인 건 | ✗ | 전체 | Rules |
+| `rentals` 생성 | ✗ | 서버 API로만 | — | — | Rules(클라이언트 생성 ✗) + 서버 |
+| `rentals` 메모 수정 | ✗ | 신청 상태 + `memo`만 | ✗ | ✗ | Rules |
+| `rentals` 상태 변경 | ✗ | 취소만 (서버) | ✗ | 승인·거절·수령·반납 (서버) | Rules(클라이언트 ✗) + 서버 |
+| 정의되지 않은 경로 | ✗ | ✗ | ✗ | ✗ | Rules catch-all |
+
+핵심 Rules (`firestore.rules`):
+```
+match /rentals/{id} {
+  allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+  allow create, delete: if false;                       // 서버 API만
+  allow update: if signedIn()
+    && resource.data.userId == request.auth.uid
+    && resource.data.status == 'REQUESTED'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memo'])
+    && request.resource.data.memo is string && request.resource.data.memo.size() <= 200;
+}
+match /users/{uid} {
+  allow create: if isSelf(uid) && request.resource.data.role == 'user' && ...;   // 스스로 관리자 불가
+  allow update: if isSelf(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']) && ...;
+}
+```
+검증: `server/test/rules.test.js` (에뮬레이터, 비로그인·본인·다른 사용자·관리자 각각 허용/거절).
+
+## 4. 상태 전이
+
+```mermaid
+stateDiagram-v2
+  [*] --> REQUESTED : 신청 (로그인 사용자)
+  REQUESTED --> APPROVED : 승인 (관리자) · 기간 겹침 없음 · 활성 물품
+  REQUESTED --> REJECTED : 거절 (관리자) · 사유 필수
+  REQUESTED --> CANCELLED : 취소 (본인)
+  APPROVED --> CANCELLED : 취소 (본인)
+  APPROVED --> RENTED : 수령 (관리자) · 이전 대여 반납됨
+  RENTED --> RETURNED : 반납 (관리자)
+  RETURNED --> [*]
+  CANCELLED --> [*]
+  REJECTED --> [*]
+```
+
+| 전이 | 함께 바뀌는 물품 필드 |
+|---|---|
+| 신청 | `requestCount +1` |
+| 승인 | `reservedCount +1` |
+| 승인 → 취소 | `reservedCount −1` |
+| 수령 | `currentRentalId = 신청 id` |
+| 반납 | `currentRentalId = null`, `reservedCount −1`, `rentCount +1` |
+
+신청 문서와 물품 문서는 항상 **하나의 트랜잭션**에서 함께 바뀝니다. 상태별 허용 동작은 State 패턴(`server/src/domain/rentalState.js`)이 결정합니다.
+
+## 5. API
+
+모든 API는 `Authorization: Bearer <Firebase ID 토큰>`이 필요합니다(헬스 체크 제외). 오류 응답 형식: `{ "error": { "code": "...", "message": "한국어 안내" } }`
+
+| 메서드 · 경로 | 주체 | 요청 본문 | 성공 | 대표 오류 |
+|---|---|---|---|---|
+| `GET /api/health` | 누구나 | — | 200 `{ok}` | — |
+| `POST /api/rentals` | 로그인 사용자 | `requestId, equipmentId, startDate, endDate, purpose` | 201 `{id}` / 같은 요청 재전송 200 `{id, duplicate:true}` | 400 INVALID_INPUT·INVALID_PERIOD, 404, 409 EQUIPMENT_INACTIVE·DUPLICATE_REQUEST |
+| `POST /api/rentals/:id/approve` | 관리자 | — | 200 `{id, status}` | 403, 404, 409 INVALID_STATE·PERIOD_CONFLICT·EQUIPMENT_INACTIVE |
+| `POST /api/rentals/:id/reject` | 관리자 | `reason` | 200 | 400(사유 없음), 403, 409 INVALID_STATE |
+| `POST /api/rentals/:id/cancel` | 신청한 본인 | — | 200 | 403(타인), 409 INVALID_STATE |
+| `POST /api/rentals/:id/pickup` | 관리자 | — | 200 | 403, 409 INVALID_STATE·EQUIPMENT_IN_USE |
+| `POST /api/rentals/:id/return` | 관리자 | — | 200 | 403, 409 INVALID_STATE |
+| `POST /api/equipment` | 관리자 | `name, category, description?, active?` | 201 `{id}` | 400, 403 |
+| `PATCH /api/equipment/:id` | 관리자 | 바꿀 필드 | 200 | 400, 403, 404, 409 EQUIPMENT_IN_USE(대여 중 비활성화) |
+| 그 외 `/api/*` | — | — | — | 404 NOT_FOUND |
+
+서버 처리 순서 (승인 예):
+```mermaid
+sequenceDiagram
+  participant B as 브라우저(관리자)
+  participant S as Express
+  participant A as Firebase Auth
+  participant F as Firestore
+  B->>S: POST /api/rentals/r1/approve (ID 토큰)
+  S->>A: verifyIdToken
+  S->>F: users/{uid} 조회 → role=admin 확인 (아니면 403)
+  S->>F: 트랜잭션 시작
+  F-->>S: 신청 r1, 물품, 같은 물품의 신청들 (읽기)
+  Note over S: State: REQUESTED.approve() → APPROVED (아니면 409)<br/>기간 겹침·비활성 물품 검사 (409)
+  S->>F: 신청 status·history, 물품 reservedCount 쓰기
+  F-->>S: 커밋 (동시 변경 시 재시도)
+  S-->>B: 200 {status: APPROVED}
+```
+
+## 6. 화면 흐름
+
+```mermaid
+flowchart LR
+  L[로그인 / 회원가입] --> H[메인]
+  H --> E[장비 목록<br/>분류·Rental Now·관심 물품]
+  H --> M[내 신청<br/>정렬·메모·취소·관심 물품]
+  H --> P[내 정보<br/>이름 수정]
+  H --> A[관리자<br/>상태 필터·승인·거절·수령·반납<br/>물품 등록·수정·비활성화]
+  E -- 신청 --> M
+  A -. role=admin만 .-> A
+```
