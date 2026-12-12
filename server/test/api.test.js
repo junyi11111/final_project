@@ -280,6 +280,14 @@ describe('요청 형식', () => {
     expect(res.status).toBe(400);
     expect((await anon('GET', '/api/nothing')).status).toBe(404);
   });
+
+  it('지원하지 않는 상태 변경 동작은 404 (로그인 여부와 무관), 일반 사용자의 관리자 동작은 403', async () => {
+    const id = await createRental(asAlice);
+    expect((await anon('POST', `/api/rentals/${id}/delete`)).status).toBe(404);
+    expect((await asAlice('POST', `/api/rentals/${id}/toString`)).status).toBe(404);
+    expect((await asAlice('POST', `/api/rentals/${id}/approve`)).status).toBe(403);
+    expect((await getDoc('rentals', id)).status).toBe('REQUESTED');
+  });
 });
 
 describe('처리 도중 오류 (실제 Firestore 트랜잭션 원자성)', () => {

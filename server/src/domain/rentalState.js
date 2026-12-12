@@ -44,9 +44,9 @@ export class RequestedState extends RentalState {
   static code = 'REQUESTED';
   static label = '신청';
   static active = true;
-  approve() { return new ApprovedState(); }
-  reject() { return new RejectedState(); }
-  cancel() { return new CancelledState(); }
+  approve() { return stateOf('APPROVED'); }
+  reject() { return stateOf('REJECTED'); }
+  cancel() { return stateOf('CANCELLED'); }
 }
 
 export class ApprovedState extends RentalState {
@@ -54,8 +54,8 @@ export class ApprovedState extends RentalState {
   static label = '승인';
   static active = true;
   static holdsEquipment = true;
-  cancel() { return new CancelledState(); }
-  pickup() { return new RentedState(); }
+  cancel() { return stateOf('CANCELLED'); }
+  pickup() { return stateOf('RENTED'); }
 }
 
 export class RentedState extends RentalState {
@@ -63,7 +63,7 @@ export class RentedState extends RentalState {
   static label = '대여 중';
   static active = true;
   static holdsEquipment = true;
-  return() { return new ReturnedState(); }
+  return() { return stateOf('RETURNED'); }
 }
 
 // 종료 상태: 모든 동작을 기본 클래스가 거절한다
@@ -82,11 +82,32 @@ export class RejectedState extends RentalState {
   static label = '거절';
 }
 
-const STATES = [RequestedState, ApprovedState, RentedState, ReturnedState, CancelledState, RejectedState];
+// [Factory 패턴] 저장된 상태 코드 → 상태 객체.
+// 상태 클래스가 스스로 등록하므로, 새 상태를 추가해도 팩토리 코드는 바뀌지 않는다.
+// 상태 객체는 내부 값이 없으므로(stateless) 코드마다 하나만 만들어 재사용한다.
+export class RentalStateFactory {
+  static #registry = new Map();
 
-/** 저장된 상태 코드 → 상태 객체 */
-export function stateOf(code) {
-  const State = STATES.find((S) => S.code === code);
-  if (!State) throw new Error(`알 수 없는 대여 상태: ${code}`);
-  return new State();
+  static register(...StateClasses) {
+    for (const State of StateClasses) {
+      if (!(State.prototype instanceof RentalState)) throw new Error(`${State.name}은 RentalState가 아닙니다.`);
+      if (RentalStateFactory.#registry.has(State.code)) throw new Error(`이미 등록된 상태 코드: ${State.code}`);
+      RentalStateFactory.#registry.set(State.code, new State());
+    }
+  }
+
+  static create(code) {
+    const state = RentalStateFactory.#registry.get(code);
+    if (!state) throw new Error(`알 수 없는 대여 상태: ${code}`);
+    return state;
+  }
+
+  static codes() {
+    return [...RentalStateFactory.#registry.keys()];
+  }
 }
+
+RentalStateFactory.register(RequestedState, ApprovedState, RentedState, ReturnedState, CancelledState, RejectedState);
+
+/** 저장된 상태 코드 → 상태 객체 (RentalStateFactory.create의 짧은 이름) */
+export const stateOf = (code) => RentalStateFactory.create(code);

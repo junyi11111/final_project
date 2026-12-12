@@ -13,3 +13,4 @@
 | 6 | Chain of Responsibility | 대여 신청 입력 검사 체인 | `server/src/domain/rentalRequestChain.js` | [06-chain-of-responsibility.md](06-chain-of-responsibility.md) |
 | 7 | Facade | 화면의 서버 API 호출 창구 통일 | `client/src/api/rentalApi.js` | [07-facade.md](07-facade.md) |
 | 8 | Adapter | Firebase 오류·문서 형식 → 화면 형식 | `client/src/adapters/firebase.js` | [08-adapter.md](08-adapter.md) |
+| 9 | Factory | 상태 객체 등록·생성, 동작 이름 → 명령 생성 | `server/src/domain/rentalState.js`, `server/src/commands/RentalCommandFactory.js` | [09-factory.md](09-factory.md) |

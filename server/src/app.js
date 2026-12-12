@@ -6,10 +6,8 @@ import express from 'express';
 import { fail } from './domain/errors.js';
 import { buildRentalRequestChain } from './domain/rentalRequestChain.js';
 import { CommandBus } from './commands/CommandBus.js';
-import {
-  CreateRentalCommand, ApproveRentalCommand, RejectRentalCommand,
-  CancelRentalCommand, PickupRentalCommand, ReturnRentalCommand,
-} from './commands/rentalCommands.js';
+import { CreateRentalCommand } from './commands/rentalCommands.js';
+import { RentalCommandFactory } from './commands/RentalCommandFactory.js';
 import { CreateEquipmentCommand, UpdateEquipmentCommand } from './commands/equipmentCommands.js';
 
 /**
@@ -71,32 +69,16 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
     res.status(result.duplicate ? 200 : 201).json(result);
   }));
 
-  app.post('/api/rentals/:id/approve', authenticate, requireAdmin, wrap(async (req, res) => {
-    const status = await bus.execute(new ApproveRentalCommand(req.params.id), { user: req.user });
-    res.json({ id: req.params.id, status });
-  }));
-
-  app.post('/api/rentals/:id/reject', authenticate, requireAdmin, wrap(async (req, res) => {
-    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-    if (!reason) throw fail(400, 'INVALID_INPUT', '거절 사유를 입력해 주세요.');
-    const status = await bus.execute(new RejectRentalCommand(req.params.id, reason), { user: req.user });
-    res.json({ id: req.params.id, status });
-  }));
-
-  app.post('/api/rentals/:id/cancel', authenticate, wrap(async (req, res) => {
-    const status = await bus.execute(new CancelRentalCommand(req.params.id), { user: req.user });
-    res.json({ id: req.params.id, status });
-  }));
-
-  app.post('/api/rentals/:id/pickup', authenticate, requireAdmin, wrap(async (req, res) => {
-    const status = await bus.execute(new PickupRentalCommand(req.params.id), { user: req.user });
-    res.json({ id: req.params.id, status });
-  }));
-
-  app.post('/api/rentals/:id/return', authenticate, requireAdmin, wrap(async (req, res) => {
-    const status = await bus.execute(new ReturnRentalCommand(req.params.id), { user: req.user });
-    res.json({ id: req.params.id, status });
-  }));
+  // 상태 변경: 동작 이름으로 명령을 만든다 (Factory). 모르는 동작이면 이 라우트를 건너뛰어 404
+  app.post('/api/rentals/:id/:action',
+    (req, res, next) => next(RentalCommandFactory.supports(req.params.action) ? undefined : 'route'),
+    authenticate,
+    (req, res, next) => (RentalCommandFactory.isAdminOnly(req.params.action) ? requireAdmin(req, res, next) : next()),
+    wrap(async (req, res) => {
+      const command = RentalCommandFactory.create(req.params.action, req.params.id, req.body);
+      const status = await bus.execute(command, { user: req.user });
+      res.json({ id: req.params.id, status });
+    }));
 
   // 장비 관리: 관리자
   function readEquipmentInput(body, partial) {

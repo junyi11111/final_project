@@ -2,7 +2,7 @@
 // 각 명령은 필요한 값(대상 id, 입력)을 생성자에서 받고, execute(context)로 실행된다.
 // context = { uow, clock, user } 는 CommandBus(Invoker)가 넣어 준다. HTTP(req/res)는 전혀 모른다.
 import { fail } from '../domain/errors.js';
-import { stateOf, RequestedState } from '../domain/rentalState.js';
+import { stateOf } from '../domain/rentalState.js';
 import { overlaps } from '../domain/period.js';
 import { RentalTransitionCommand, loadEquipment } from './RentalTransitionCommand.js';
 
@@ -33,7 +33,7 @@ export class CreateRentalCommand {
       if (conflict) throw fail(409, 'DUPLICATE_REQUEST', '같은 장비에 기간이 겹치는 신청이 이미 진행 중입니다.');
 
       const now = clock();
-      const initial = new RequestedState();
+      const initial = stateOf('REQUESTED');
       rentals.create(requestId, {
         equipmentId,
         equipmentName: item.name,
