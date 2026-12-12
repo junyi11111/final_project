@@ -50,31 +50,47 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth-wrap">
-      <form className="card auth" onSubmit={handleSubmit}>
-        <h1>장비 대여</h1>
-        <p className="muted">동아리·학과 장비를 신청하고 대여 현황을 확인하세요.</p>
-        <div className="tabs">
-          <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setError('') }}>로그인</button>
-          <button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => { setMode('signup'); setError('') }}>회원가입</button>
-        </div>
-        {mode === 'signup' && (
-          <label>이름
-            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={30} />
+    <div className="login-page">
+      <header className="login-top">
+        <span className="site-logo">Make rentals convenient</span>
+      </header>
+
+      <div className="login-body">
+        <section className="login-hero hero-title" aria-hidden="true">
+          <p className="hero-kicker">Convenience Item Rental Service</p>
+          <div className="hero-big">
+            <span className="hero-line1">Item</span>
+            <span className="hero-line2"><span className="hero-bars" />Rental</span>
+          </div>
+        </section>
+
+        <form className="login-form" onSubmit={handleSubmit}>
+          <h1 className="login-title">{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
+          <p className="login-sub">동아리·학과 장비를 신청하고 대여 현황을 확인하세요.</p>
+          <div className="login-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''}
+              onClick={() => { setMode('login'); setError('') }}>로그인</button>
+            <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''}
+              onClick={() => { setMode('signup'); setError('') }}>회원가입</button>
+          </div>
+          {mode === 'signup' && (
+            <label className="login-field">이름
+              <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={30} />
+            </label>
+          )}
+          <label className="login-field">이메일
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           </label>
-        )}
-        <label>이메일
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-        </label>
-        <label>비밀번호
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
-        </label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={loading}>
-          {loading ? '처리 중…' : mode === 'login' ? '로그인' : '가입하기'}
-        </button>
-      </form>
+          <label className="login-field">비밀번호
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+          </label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="primary login-submit" disabled={loading}>
+            {loading ? '처리 중…' : mode === 'login' ? 'Sign in' : 'Join now'}
+          </button>
+        </form>
+      </div>
     </div>
   )
 }
