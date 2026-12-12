@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  collection, getDocs, query, where, doc, setDoc, deleteDoc, serverTimestamp,
+  collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { toUserMessage, fromSnapshot } from '../adapters/firebase'
@@ -35,7 +35,8 @@ export default function EquipmentPage({ user }) {
     setLoading(true)
     setError('')
     try {
-      const snap = await getDocs(query(collection(db, 'equipment'), where('active', '==', true)))
+      // 비활성 물품도 불러와 자리를 유지하고 '대여 중지'로 표시한다
+      const snap = await getDocs(collection(db, 'equipment'))
       setItems(snap.docs.map(fromSnapshot).sort((a, b) => a.name.localeCompare(b.name)))
       const favSnap = await getDocs(collection(db, 'users', user.uid, 'favorites'))
       setFavorites(Object.fromEntries(favSnap.docs.map((d) => [d.id, d.data()])))
@@ -155,7 +156,7 @@ export default function EquipmentPage({ user }) {
       ) : (
         <div className="catalog">
           {visible.map((item) => (
-            <article key={item.id} className="item">
+            <article key={item.id} className={`item${item.active ? '' : ' off'}`} aria-disabled={!item.active || undefined}>
               <div className="item-photo">
                 {item.imageUrl
                   ? <img src={item.imageUrl} alt={item.name} loading="lazy" />
@@ -166,11 +167,13 @@ export default function EquipmentPage({ user }) {
               </div>
               <h3 className="item-name">{item.name}</h3>
               <p className="item-meta">
-                {item.category} · {item.currentRentalId ? '대여 중' : '보관 중'}
+                {item.category} · {!item.active ? '대여 중지' : item.currentRentalId ? '대여 중' : '보관 중'}
                 {item.reservedCount ? ` · 예약 ${item.reservedCount}건` : ''}
               </p>
               <p className="item-desc" title={item.description || undefined}>{item.description}</p>
-              {openId === item.id ? (
+              {!item.active ? (
+                <button className="item-rent" disabled tabIndex={-1}>Unavailable</button>
+              ) : openId === item.id ? (
                 <form className="item-form" onSubmit={(e) => submit(e, item)}>
                   {schedule.loading ? <p className="muted small">예약 현황을 불러오는 중…</p> : (
                     <DateRangePicker value={form} booked={schedule.booked} mine={schedule.mine}
