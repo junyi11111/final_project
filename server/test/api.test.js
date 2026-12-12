@@ -290,6 +290,55 @@ describe('요청 형식', () => {
   });
 });
 
+describe('예약 현황 · 예약된 기간 신청 거절', () => {
+  it('승인된 기간과 겹치는 신청은 신청 단계에서 409 PERIOD_UNAVAILABLE, 저장되지 않음', async () => {
+    const a = await createRental(asAlice, { startDate: day(3), endDate: day(5) });
+    expect((await asAdmin('POST', `/api/rentals/${a}/approve`)).status).toBe(200);
+    const before = await countRentals();
+    const res = await asBob('POST', '/api/rentals', request({ startDate: day(5), endDate: day(6) }));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PERIOD_UNAVAILABLE');
+    expect(res.body.error.message).toContain(day(3));
+    expect(await countRentals()).toBe(before);
+    expect((await getDoc('equipment', 'cam')).requestCount).toBe(1);
+  });
+
+  it('승인 전(신청 상태)끼리는 겹쳐도 신청 가능, 겹치지 않는 기간은 승인 후에도 신청 가능', async () => {
+    await createRental(asAlice, { startDate: day(3), endDate: day(5) });
+    await createRental(asBob, { startDate: day(4), endDate: day(6) });
+    const a = await createRental(asAlice, { equipmentId: 'cam', startDate: day(8), endDate: day(9) });
+    expect((await asAdmin('POST', `/api/rentals/${a}/approve`)).status).toBe(200);
+    expect((await asBob('POST', '/api/rentals', request({ startDate: day(10), endDate: day(11) }))).status).toBe(201);
+  });
+
+  it('예약 현황: 승인·대여 중 기간은 날짜만, 본인 진행 중 신청은 mine으로 (신청자 정보 없음)', async () => {
+    const a = await createRental(asAlice, { startDate: day(3), endDate: day(4) });
+    const b = await createRental(asAlice, { startDate: day(6), endDate: day(7) });
+    await asAdmin('POST', `/api/rentals/${a}/approve`);
+    await asAdmin('POST', `/api/rentals/${b}/approve`);
+    await asAdmin('POST', `/api/rentals/${b}/pickup`);
+    await createRental(asBob, { startDate: day(9), endDate: day(9) });
+    const c = await createRental(asBob, { startDate: day(12), endDate: day(12) });
+    await asBob('POST', `/api/rentals/${c}/cancel`);
+
+    const bobView = await asBob('GET', '/api/equipment/cam/schedule');
+    expect(bobView.status).toBe(200);
+    expect(bobView.body).toEqual({
+      equipmentId: 'cam',
+      booked: [{ startDate: day(3), endDate: day(4) }, { startDate: day(6), endDate: day(7) }],
+      mine: [{ startDate: day(9), endDate: day(9) }],
+    });
+    expect(JSON.stringify(bobView.body)).not.toContain(alice.uid);
+    const aliceView = await asAlice('GET', '/api/equipment/cam/schedule');
+    expect(aliceView.body.mine).toEqual([]); // 승인·대여 중은 booked에만
+  });
+
+  it('예약 현황: 비로그인 401, 없는 물품 404', async () => {
+    expect((await anon('GET', '/api/equipment/cam/schedule')).status).toBe(401);
+    expect((await asBob('GET', '/api/equipment/nope/schedule')).status).toBe(404);
+  });
+});
+
 describe('처리 도중 오류 (실제 Firestore 트랜잭션 원자성)', () => {
   // 장비 문서를 쓰는 순간 실패하도록 저장소를 감싼 앱을 따로 띄운다.
   // 신청 문서 변경은 이미 트랜잭션에 기록된 뒤이므로, 원자성이 깨지면 신청만 바뀐 채로 남게 된다.

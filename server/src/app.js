@@ -8,6 +8,7 @@ import { buildRentalRequestChain } from './domain/rentalRequestChain.js';
 import { CommandBus } from './commands/CommandBus.js';
 import { CreateRentalCommand } from './commands/rentalCommands.js';
 import { RentalCommandFactory } from './commands/RentalCommandFactory.js';
+import { getEquipmentSchedule } from './queries/equipmentSchedule.js';
 import { CreateEquipmentCommand, UpdateEquipmentCommand } from './commands/equipmentCommands.js';
 
 /**
@@ -79,6 +80,11 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
       const status = await bus.execute(command, { user: req.user });
       res.json({ id: req.params.id, status });
     }));
+
+  // 물품 예약 현황: 로그인 사용자 (날짜만 공개)
+  app.get('/api/equipment/:id/schedule', authenticate, wrap(async (req, res) => {
+    res.json(await getEquipmentSchedule(uow, req.params.id, req.user, clock()));
+  }));
 
   // 장비 관리: 관리자
   function readEquipmentInput(body, partial) {

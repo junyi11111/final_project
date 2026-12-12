@@ -34,6 +34,8 @@ flowchart LR
 
 Admin SDK는 Rules를 거치지 않으므로, 서버만 해야 하는 쓰기(신청 생성·상태 변경·물품 쓰기)는 Rules에서 클라이언트에게 모두 막았습니다.
 
+**예약 현황 API를 따로 둔 이유:** 다른 사람의 신청 문서는 Rules상 읽을 수 없습니다(개인정보). 그래서 신청 달력에 필요한 *예약된 날짜*는 서버가 승인·대여 중인 건에서 날짜만 골라 알려 주고, 신청자·목적은 보내지 않습니다.
+
 ## 2. 데이터 구조 (Firestore)
 
 ```mermaid
@@ -135,7 +137,7 @@ match /users/{uid} {
 
 ```mermaid
 stateDiagram-v2
-  [*] --> REQUESTED : 신청 (로그인 사용자)
+  [*] --> REQUESTED : 신청 (로그인 사용자) · 승인·대여 중 기간과 겹치지 않음
   REQUESTED --> APPROVED : 승인 (관리자) · 기간 겹침 없음 · 활성 물품
   REQUESTED --> REJECTED : 거절 (관리자) · 사유 필수
   REQUESTED --> CANCELLED : 취소 (본인)
@@ -164,7 +166,8 @@ stateDiagram-v2
 | 메서드 · 경로 | 주체 | 요청 본문 | 성공 | 대표 오류 |
 |---|---|---|---|---|
 | `GET /api/health` | 누구나 | — | 200 `{ok}` | — |
-| `POST /api/rentals` | 로그인 사용자 | `requestId, equipmentId, startDate, endDate, purpose` | 201 `{id}` / 같은 요청 재전송 200 `{id, duplicate:true}` | 400 INVALID_INPUT·INVALID_PERIOD, 404, 409 EQUIPMENT_INACTIVE·DUPLICATE_REQUEST |
+| `GET /api/equipment/:id/schedule` | 로그인 사용자 | — | 200 `{booked:[{startDate,endDate}], mine:[…]}` — 승인·대여 중 기간(날짜만, 신청자 정보 없음)과 본인 진행 중 신청 | 401, 404 |
+| `POST /api/rentals` | 로그인 사용자 | `requestId, equipmentId, startDate, endDate, purpose` | 201 `{id}` / 같은 요청 재전송 200 `{id, duplicate:true}` | 400 INVALID_INPUT·INVALID_PERIOD, 404, 409 EQUIPMENT_INACTIVE·PERIOD_UNAVAILABLE(승인·대여 중 기간과 겹침)·DUPLICATE_REQUEST |
 | `POST /api/rentals/:id/approve` | 관리자 | — | 200 `{id, status}` | 403, 404, 409 INVALID_STATE·PERIOD_CONFLICT·EQUIPMENT_INACTIVE |
 | `POST /api/rentals/:id/reject` | 관리자 | `reason` | 200 | 400(사유 없음), 403, 409 INVALID_STATE |
 | `POST /api/rentals/:id/cancel` | 신청한 본인 | — | 200 | 403(타인), 409 INVALID_STATE |
@@ -197,7 +200,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
   L[로그인 / 회원가입] --> H[메인]
-  H --> E[장비 목록<br/>분류·Rental Now·관심 물품]
+  H --> E[장비 목록<br/>분류·기간 선택 달력·관심 물품]
   H --> M[내 신청<br/>정렬·메모·취소·관심 물품]
   H --> P[내 정보<br/>이름 수정]
   H --> A[관리자<br/>상태 필터·승인·거절·수령·반납<br/>물품 등록·수정·비활성화]

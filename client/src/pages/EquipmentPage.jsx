@@ -6,16 +6,13 @@ import { db } from '../firebase'
 import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { api } from '../api'
 import { notifications } from '../notify/NotificationCenter'
+import DateRangePicker from '../components/DateRangePicker'
 
 // 요청 ID 생성. crypto.randomUUID()는 HTTPS/localhost에서만 제공되므로
 // HTTP 배포 환경에서도 동작하는 crypto.getRandomValues()를 사용한다. (Issue #1)
 function newRequestId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-function todayKST() {
-  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10)
 }
 
 export default function EquipmentPage({ user }) {
@@ -28,6 +25,7 @@ export default function EquipmentPage({ user }) {
   const [form, setForm] = useState({ startDate: '', endDate: '', purpose: '', requestId: '' })
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const [schedule, setSchedule] = useState({ loading: false, booked: [], mine: [] })
 
   async function load() {
     setLoading(true)
@@ -70,22 +68,37 @@ export default function EquipmentPage({ user }) {
     setOpenId(id)
     setFormError('')
     // 폼을 열 때마다 새 요청 ID를 만든다. 같은 제출이 두 번 전송돼도 서버는 한 건만 만든다.
-    setForm({ startDate: todayKST(), endDate: todayKST(), purpose: '', requestId: newRequestId() })
+    setForm({ startDate: '', endDate: '', purpose: '', requestId: newRequestId() })
+    loadSchedule(id)
+  }
+
+  // 예약된 기간은 서버가 날짜만 알려 준다 (다른 사람의 신청 문서는 Rules상 읽을 수 없음)
+  async function loadSchedule(id) {
+    setSchedule({ loading: true, booked: [], mine: [] })
+    try {
+      const { booked, mine } = await api.getSchedule(id)
+      setSchedule({ loading: false, booked, mine })
+    } catch (err) {
+      setSchedule({ loading: false, booked: [], mine: [] })
+      setFormError(toUserMessage(err, '예약 현황을 불러오지 못했습니다.'))
+    }
   }
 
   async function submit(e, item) {
     e.preventDefault()
     setFormError('')
-    if (!form.startDate || !form.endDate) return setFormError('대여 기간을 입력해 주세요.')
-    if (form.endDate < form.startDate) return setFormError('종료일은 시작일보다 빠를 수 없습니다.')
+    if (!form.startDate) return setFormError('달력에서 대여 시작일을 선택해 주세요.')
+    const period = { startDate: form.startDate, endDate: form.endDate || form.startDate }
     if (!form.purpose.trim()) return setFormError('대여 목적을 입력해 주세요.')
     setSubmitting(true)
     try {
-      await api.requestRental({ ...form, equipmentId: item.id })
+      await api.requestRental({ ...form, ...period, equipmentId: item.id })
       setOpenId(null)
       notifications.success(`'${item.name}' 대여 신청이 접수되었습니다. 내 신청에서 상태를 확인하세요.`)
     } catch (err) {
       setFormError(toUserMessage(err, '신청하지 못했습니다.'))
+      // 그 사이 다른 신청이 승인되었을 수 있으므로 예약 현황을 다시 불러온다
+      if (['PERIOD_UNAVAILABLE', 'DUPLICATE_REQUEST'].includes(err.code)) loadSchedule(item.id)
     } finally {
       setSubmitting(false)
     }
@@ -126,10 +139,15 @@ export default function EquipmentPage({ user }) {
               {item.description && <p className="item-desc">{item.description}</p>}
               {openId === item.id ? (
                 <form className="item-form" onSubmit={(e) => submit(e, item)}>
-                  <label>시작일<input type="date" min={todayKST()} value={form.startDate}
-                    onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></label>
-                  <label>종료일<input type="date" min={form.startDate || todayKST()} value={form.endDate}
-                    onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></label>
+                  {schedule.loading ? <p className="muted small">예약 현황을 불러오는 중…</p> : (
+                    <DateRangePicker value={form} booked={schedule.booked} mine={schedule.mine}
+                      onChange={(range) => setForm({ ...form, ...range })} onReason={setFormError} />
+                  )}
+                  <p className="drp-summary">
+                    {form.startDate
+                      ? `${form.startDate} ~ ${form.endDate || form.startDate} (최대 7일, 종료일을 누르지 않으면 하루)`
+                      : '시작일과 종료일을 차례로 눌러 주세요.'}
+                  </p>
                   <label>대여 목적<input value={form.purpose} maxLength={200}
                     onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="예: 동아리 행사" /></label>
                   {formError && <p className="error">{formError}</p>}
