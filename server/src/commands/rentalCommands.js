@@ -28,9 +28,15 @@ export class CreateRentalCommand {
       if (!item) throw fail(404, 'NOT_FOUND', '장비를 찾을 수 없습니다.');
       if (!item.active) throw fail(409, 'EQUIPMENT_INACTIVE', '현재 대여할 수 없는 장비입니다.');
 
-      const mine = await rentals.findByUserAndEquipment(user.uid, equipmentId);
-      const conflict = mine.find((r) => stateOf(r.status).active && overlaps(r, { startDate, endDate }));
-      if (conflict) throw fail(409, 'DUPLICATE_REQUEST', '같은 장비에 기간이 겹치는 신청이 이미 진행 중입니다.');
+      const period = { startDate, endDate };
+      const sameEquipment = await rentals.findByEquipment(equipmentId);
+      // 1) 다른 사람이든 본인이든, 이미 승인·대여 중인 기간과 겹치면 신청 단계에서 거절
+      const booked = sameEquipment.find((r) => stateOf(r.status).holdsEquipment && overlaps(r, period));
+      if (booked)
+        throw fail(409, 'PERIOD_UNAVAILABLE', `이미 대여·예약된 기간입니다. (${booked.startDate}~${booked.endDate})`);
+      // 2) 본인의 진행 중 신청과 겹치면 중복 신청
+      const mine = sameEquipment.find((r) => r.userId === user.uid && stateOf(r.status).active && overlaps(r, period));
+      if (mine) throw fail(409, 'DUPLICATE_REQUEST', '같은 장비에 기간이 겹치는 신청이 이미 진행 중입니다.');
 
       const now = clock();
       const initial = stateOf('REQUESTED');

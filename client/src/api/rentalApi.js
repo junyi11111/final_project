@@ -46,6 +46,8 @@ export function createRentalApi({ getToken, fetchImpl = (...a) => fetch(...a), b
     reject: (rentalId, reason) => transition('reject')(rentalId, { reason }),
     pickup: transition('pickup'),
     returnRental: transition('return'),
+    /** 물품의 예약된 기간(날짜만)과 내 진행 중 신청 기간 */
+    getSchedule: (equipmentId) => request('GET', `/api/equipment/${encodeURIComponent(equipmentId)}/schedule`),
     createEquipment: (data) => request('POST', '/api/equipment', data),
     updateEquipment: (id, patch) => request('PATCH', `/api/equipment/${encodeURIComponent(id)}`, patch),
   }

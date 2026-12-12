@@ -342,3 +342,27 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
   .inv-form { grid-template-columns: 1fr; }
   .admin-actions { gap: 12px; }
 }
+
+/* ---------- 기간 선택 달력 ---------- */
+.drp { width: 100%; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.drp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.drp-head strong { font-family: var(--serif); font-size: 16px; }
+.drp-head button { border: 0; background: none; font-size: 20px; padding: 0 8px; border-radius: 0; }
+.drp-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.drp-grid th { font-size: 11px; font-weight: 400; color: #777; padding: 4px 0; }
+.drp-grid td { padding: 1px; text-align: center; }
+.drp-grid button { width: 100%; aspect-ratio: 1; max-height: 34px; border: 0; border-radius: 0; padding: 0; background: none; font-size: 13px; color: #1d1d1d; }
+.drp-grid button:hover:not(:disabled) { outline: 1px solid #1d1d1d; }
+.drp-grid button.d-past { color: #c8c8c8; }
+.drp-grid button.d-booked { background: repeating-linear-gradient(135deg, #e4e4e4 0 4px, #f2f2f2 4px 8px); color: #9a9a9a; text-decoration: line-through; }
+.drp-grid button.d-mine { background: #e9e9e9; color: #8a8a8a; }
+.drp-grid button:disabled { cursor: not-allowed; }
+.drp-grid button.sel { background: #e8e8e8; }
+.drp-grid button.start, .drp-grid button.end { background: #1d1d1d; color: #fff; }
+.drp-legend { display: flex; gap: 12px; margin: 8px 0 0; font-size: 11px; color: #555; }
+.drp-legend span { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.lg { width: 12px; height: 12px; display: inline-block; flex: none; }
+.lg-booked { background: repeating-linear-gradient(135deg, #e4e4e4 0 3px, #f2f2f2 3px 6px); }
+.lg-mine { background: #e9e9e9; }
+.lg-sel { background: #1d1d1d; }
+.drp-summary { margin: 0; font-size: 12px; color: #444; }
