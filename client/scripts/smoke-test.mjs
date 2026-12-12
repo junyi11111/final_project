@@ -61,7 +61,7 @@ const rid = () => crypto.randomUUID()
 const admin = await session('admin@rental.test', '관리자')
 const u1 = await session('user1@rental.test', '김학생')
 const u2 = await session('user2@rental.test', '이학생')
-const EQ = 'cam-02'
+const EQ = 'umbrella-01'
 // 매 실행마다 다른 기간을 써서 이전 실행 결과와 겹치지 않게 한다
 const base = 20 + Math.floor(Math.random() * 300)
 

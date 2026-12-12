@@ -95,49 +95,51 @@ export default function EquipmentPage({ user }) {
   const visible = items.filter((i) => category === '전체' || i.category === category)
 
   return (
-    <section>
-      <div className="section-head">
-        <h2>장비 목록</h2>
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          {categories.map((c) => <option key={c}>{c}</option>)}
-        </select>
+    <section className="catalog-page">
+      <h2 className="sr-only">장비 목록</h2>
+      <div className="cat-pills" role="tablist" aria-label="분류">
+        {categories.map((c) => (
+          <button key={c} type="button" role="tab" aria-selected={category === c}
+            className={category === c ? 'on' : ''} onClick={() => setCategory(c)}>{c}</button>
+        ))}
       </div>
       {error && <p className="error">{error} <button className="link" onClick={load}>다시 시도</button></p>}
-      {loading ? <p className="muted">불러오는 중…</p> : visible.length === 0 ? (
+      {loading ? <p className="muted center-text">불러오는 중…</p> : visible.length === 0 ? (
         <p className="empty">대여 가능한 장비가 없습니다.</p>
       ) : (
-        <div className="grid">
+        <div className="catalog">
           {visible.map((item) => (
-            <article key={item.id} className="card">
-              <div className="row">
-                <span className="tag">{item.category}</span>
+            <article key={item.id} className="item">
+              <div className="item-photo">
+                {item.imageUrl
+                  ? <img src={item.imageUrl} alt={item.name} loading="lazy" />
+                  : <span className="item-placeholder" aria-hidden="true">{item.name.slice(0, 1)}</span>}
                 <button className={`star ${favorites[item.id] ? 'on' : ''}`} title="관심 장비"
+                  aria-label={favorites[item.id] ? '관심 장비에서 빼기' : '관심 장비에 추가'}
                   onClick={() => toggleFavorite(item)}>{favorites[item.id] ? '★' : '☆'}</button>
               </div>
-              <h3>{item.name}</h3>
-              <p className="muted">{item.description}</p>
-              <p className="small">
-                {item.currentRentalId ? <span className="badge RENTED">현재 대여 중</span> : <span className="badge RETURNED">보관 중</span>}
-                {' '}승인된 예약 {item.reservedCount || 0}건
+              <h3 className="item-name">{item.name}</h3>
+              <p className="item-meta">
+                {item.category} · {item.currentRentalId ? '대여 중' : '보관 중'}
+                {item.reservedCount ? ` · 예약 ${item.reservedCount}건` : ''}
               </p>
+              {item.description && <p className="item-desc">{item.description}</p>}
               {openId === item.id ? (
-                <form className="stack" onSubmit={(e) => submit(e, item)}>
-                  <div className="row">
-                    <label>시작일<input type="date" min={todayKST()} value={form.startDate}
-                      onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></label>
-                    <label>종료일<input type="date" min={form.startDate || todayKST()} value={form.endDate}
-                      onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></label>
-                  </div>
+                <form className="item-form" onSubmit={(e) => submit(e, item)}>
+                  <label>시작일<input type="date" min={todayKST()} value={form.startDate}
+                    onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></label>
+                  <label>종료일<input type="date" min={form.startDate || todayKST()} value={form.endDate}
+                    onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></label>
                   <label>대여 목적<input value={form.purpose} maxLength={200}
-                    onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="예: 동아리 행사 촬영" /></label>
+                    onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="예: 동아리 행사" /></label>
                   {formError && <p className="error">{formError}</p>}
-                  <div className="row">
+                  <div className="item-actions">
                     <button className="primary" disabled={submitting}>{submitting ? '신청 중…' : '신청하기'}</button>
                     <button type="button" className="ghost" onClick={() => setOpenId(null)}>닫기</button>
                   </div>
                 </form>
               ) : (
-                <button className="primary" onClick={() => openForm(item.id)}>대여 신청</button>
+                <button className="item-rent" onClick={() => openForm(item.id)}>Rental Now</button>
               )}
             </article>
           ))}

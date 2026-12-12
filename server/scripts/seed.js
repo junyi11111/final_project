@@ -5,12 +5,13 @@ import FirebaseAdmin from '../src/infra/FirebaseAdmin.js';
 const { db } = FirebaseAdmin.getInstance();
 
 const items = [
-  ['cam-01', '미러리스 카메라 A7', '촬영', '렌즈 1개, 배터리 2개 포함'],
-  ['cam-02', '액션캠 GoPro', '촬영', '방수 하우징 포함'],
-  ['mic-01', '무선 마이크 세트', '음향', '송신기 2, 수신기 1'],
-  ['tri-01', '카메라 삼각대', '촬영', '최대 높이 160cm'],
-  ['prj-01', '빔프로젝터', '발표', 'HDMI 케이블 포함'],
-  ['lap-01', '노트북 (행사용)', '전산', '충전기 포함'],
+  ['umbrella-01', '장우산', '생활', '갑자기 비가 올 때 쓰는 큰 장우산'],
+  ['powerbank-01', '보조배터리', '전자기기', '10,000mAh, USB-C 케이블 포함'],
+  ['watch-01', '손목시계', '생활', '시험·행사 때 시간 확인용 아날로그 시계'],
+  ['basketball-01', '농구공', '스포츠', '7호 공식 규격'],
+  ['soccer-01', '축구공', '스포츠', '5호 공식 규격'],
+  ['calculator-01', '공학용 계산기', '학습', '시험에 쓸 수 있는 공학용 계산기'],
+  ['mat-01', '돗자리', '야외', '4~5인용 체크무늬 돗자리'],
 ];
 
 for (const [id, name, category, description] of items) {
@@ -19,7 +20,7 @@ for (const [id, name, category, description] of items) {
   const created = await db.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return false;
     tx.create(ref, {
-      name, category, description, active: true,
+      name, category, description, imageUrl: `/images/equipment/${id}.webp`, active: true,
       requestCount: 0, reservedCount: 0, rentCount: 0, currentRentalId: null,
       createdAt: now, updatedAt: now,
     });
