@@ -7,6 +7,7 @@ import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { api } from '../api'
 import { notifications } from '../notify/NotificationCenter'
 import DateRangePicker from '../components/DateRangePicker'
+import { remainingLabel } from '../equipment/stock'
 import { checkRange, todayKST } from '../calendar/dates'
 
 // 달력이 열려 있는 동안 예약 현황을 다시 불러오는 간격 (다른 사람의 취소·승인 반영)
@@ -17,13 +18,6 @@ const SCHEDULE_REFRESH_MS = 10000
 function newRequestId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-// 지금 보관 중인(빌려 갈 수 있는) 수량 = 총 수량 − 대여 중
-function remainingLabel(item) {
-  const total = item.quantity || 1
-  const left = Math.max(0, total - (item.rentedCount || 0))
-  return left === 0 ? `모두 대여 중 (0 / ${total})` : `남은 수량 ${left} / ${total}`
 }
 
 export default function EquipmentPage({ user }) {

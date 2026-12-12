@@ -6,6 +6,7 @@ import { getSortStrategy, sortRentals, DEFAULT_SORT } from '../sort/rentalSort'
 import SortSelect from '../components/SortSelect'
 import EquipmentThumb from '../components/EquipmentThumb'
 import { api } from '../api'
+import { remainingOf, totalOf } from '../equipment/stock'
 import { notifications } from '../notify/NotificationCenter'
 
 const STATUS_LABEL = {
@@ -182,8 +183,8 @@ export default function AdminPage() {
               </div>
             )}
             <div className="mine-side">
-              <span className={`status-pill ${!item.active ? 'CANCELLED' : (item.rentedCount || 0) >= (item.quantity || 1) ? 'RENTED' : 'REQUESTED'}`}>
-                {!item.active ? '비활성' : `남은 ${(item.quantity || 1) - (item.rentedCount || 0)} / ${item.quantity || 1}`}
+              <span className={`status-pill ${!item.active ? 'CANCELLED' : remainingOf(item) === 0 ? 'RENTED' : 'REQUESTED'}`}>
+                {!item.active ? '비활성' : `남은 ${remainingOf(item)} / ${totalOf(item)}`}
               </span>
               {editing?.id === item.id ? (
                 <div className="admin-actions">
