@@ -11,6 +11,7 @@ import EquipmentPage from './pages/EquipmentPage'
 import MyRentalsPage from './pages/MyRentalsPage'
 import ProfilePage from './pages/ProfilePage'
 import AdminPage from './pages/AdminPage'
+import Toaster from './components/Toaster'
 
 export default function App() {
   const [user, setUser] = useState(undefined) // undefined: 확인 중, null: 비로그인
@@ -64,6 +65,7 @@ export default function App() {
         </Routes>
       </main>
       <Footer />
+      <Toaster />
     </div>
   )
 }

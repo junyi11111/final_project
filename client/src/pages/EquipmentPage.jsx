@@ -5,6 +5,7 @@ import {
 import { db } from '../firebase'
 import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { api } from '../api'
+import { notifications } from '../notify/NotificationCenter'
 
 // 요청 ID 생성. crypto.randomUUID()는 HTTPS/localhost에서만 제공되므로
 // HTTP 배포 환경에서도 동작하는 crypto.getRandomValues()를 사용한다. (Issue #1)
@@ -27,7 +28,6 @@ export default function EquipmentPage({ user }) {
   const [form, setForm] = useState({ startDate: '', endDate: '', purpose: '', requestId: '' })
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
-  const [notice, setNotice] = useState('')
 
   async function load() {
     setLoading(true)
@@ -54,10 +54,12 @@ export default function EquipmentPage({ user }) {
         const next = { ...favorites }
         delete next[item.id]
         setFavorites(next)
+        notifications.info(`'${item.name}'을(를) 관심 장비에서 뺐습니다.`)
       } else {
         const data = { equipmentName: item.name, note: '', createdAt: serverTimestamp() }
         await setDoc(ref, data)
         setFavorites({ ...favorites, [item.id]: data })
+        notifications.success(`'${item.name}'을(를) 관심 장비에 추가했습니다.`)
       }
     } catch (err) {
       setError(toUserMessage(err, '관심 장비를 저장하지 못했습니다.'))
@@ -67,7 +69,6 @@ export default function EquipmentPage({ user }) {
   function openForm(id) {
     setOpenId(id)
     setFormError('')
-    setNotice('')
     // 폼을 열 때마다 새 요청 ID를 만든다. 같은 제출이 두 번 전송돼도 서버는 한 건만 만든다.
     setForm({ startDate: todayKST(), endDate: todayKST(), purpose: '', requestId: newRequestId() })
   }
@@ -82,7 +83,7 @@ export default function EquipmentPage({ user }) {
     try {
       await api.requestRental({ ...form, equipmentId: item.id })
       setOpenId(null)
-      setNotice(`'${item.name}' 대여 신청이 접수되었습니다. 내 신청에서 상태를 확인하세요.`)
+      notifications.success(`'${item.name}' 대여 신청이 접수되었습니다. 내 신청에서 상태를 확인하세요.`)
     } catch (err) {
       setFormError(toUserMessage(err, '신청하지 못했습니다.'))
     } finally {
@@ -101,7 +102,6 @@ export default function EquipmentPage({ user }) {
           {categories.map((c) => <option key={c}>{c}</option>)}
         </select>
       </div>
-      {notice && <p className="success">{notice}</p>}
       {error && <p className="error">{error} <button className="link" onClick={load}>다시 시도</button></p>}
       {loading ? <p className="muted">불러오는 중…</p> : visible.length === 0 ? (
         <p className="empty">대여 가능한 장비가 없습니다.</p>

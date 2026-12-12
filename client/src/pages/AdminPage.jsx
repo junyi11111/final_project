@@ -3,6 +3,7 @@ import { collection, getDocs } from 'firebase/firestore'
 import { db } from '../firebase'
 import { toUserMessage, fromSnapshot, newestFirst } from '../adapters/firebase'
 import { api } from '../api'
+import { notifications } from '../notify/NotificationCenter'
 
 const STATUS_LABEL = {
   REQUESTED: '신청', APPROVED: '승인', RENTED: '대여 중',
@@ -16,7 +17,6 @@ export default function AdminPage() {
   const [filter, setFilter] = useState('REQUESTED')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(null)
   const [newItem, setNewItem] = useState({ name: '', category: '', description: '' })
   const [editing, setEditing] = useState(null)
@@ -40,7 +40,6 @@ export default function AdminPage() {
   async function run(key, task) {
     setBusy(key)
     setError('')
-    setNotice('')
     try {
       await task()
       await load()
@@ -64,7 +63,7 @@ export default function AdminPage() {
       task = () => byAction[action](rental.id)
     }
     const ok = await run(rental.id, task)
-    if (ok) setNotice(`'${rental.equipmentName}' (${rental.userName}) 처리 완료`)
+    if (ok) notifications.success(`'${rental.equipmentName}' (${rental.userName}) 처리 완료`)
   }
 
   async function addEquipment(e) {
@@ -73,7 +72,7 @@ export default function AdminPage() {
     const ok = await run('new', () => api.createEquipment(newItem))
     if (ok) {
       setNewItem({ name: '', category: '', description: '' })
-      setNotice('장비를 등록했습니다.')
+      notifications.success('장비를 등록했습니다.')
     }
   }
 
@@ -81,7 +80,10 @@ export default function AdminPage() {
     e.preventDefault()
     const { id, name, category, description } = editing
     const ok = await run(id, () => api.updateEquipment(id, { name, category, description }))
-    if (ok) setEditing(null)
+    if (ok) {
+      setEditing(null)
+      notifications.success('장비 정보를 수정했습니다.')
+    }
   }
 
   const visible = rentals.filter((r) => filter === 'ALL' || r.status === filter)
@@ -92,7 +94,6 @@ export default function AdminPage() {
     <section>
       <h2>대여 신청 관리</h2>
       {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="success">{notice}</p>}
       <div className="tabs">
         {FILTERS.map((f) => (
           <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
