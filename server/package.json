@@ -8,7 +8,8 @@
     "set-role": "node --env-file-if-exists=.env scripts/set-role.js",
     "deploy-rules": "node --env-file-if-exists=.env scripts/deploy-rules.js",
     "test:run": "FIREBASE_PROJECT_ID=demo-rental vitest run",
-    "reset-data": "node --env-file-if-exists=.env scripts/reset-data.js"
+    "reset-data": "node --env-file-if-exists=.env scripts/reset-data.js",
+    "cleanup-smoke": "node --env-file-if-exists=.env scripts/cleanup-smoke.js"
   },
   "type": "module",
   "private": true,
