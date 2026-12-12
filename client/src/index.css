@@ -315,3 +315,30 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
   .sub-head h2 { font-size: 32px; }
 }
 .mine-toolbar .sort-select { flex: none; flex-direction: row; align-items: center; gap: 10px; font-size: 13px; }
+
+/* ---------- 관리자 / 내 정보 (메인 표지 톤) ---------- */
+.box-dark {
+  border: 0; border-radius: 0; background: #1d1d1d; color: #fff; height: 36px; padding: 0 1.4em;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; white-space: nowrap;
+}
+.box-dark:hover:not(:disabled) { background: #000; }
+.admin-actions { display: flex; align-items: center; gap: 14px; }
+.admin .cat-pills { margin-bottom: 24px; }
+.inv-form { display: grid; grid-template-columns: 1fr 1fr 2fr auto; gap: 20px; align-items: end; padding-bottom: 24px; border-bottom: 1px solid #1d1d1d; }
+.inv-form input, .inv-edit input { border: 0; border-bottom: 1px solid #1d1d1d; border-radius: 0; padding: 8px 0; background: transparent; font-size: 14px; }
+.inv-edit { gap: 10px; }
+.inv-row.inactive .thumb, .inv-row.inactive .mine-info { opacity: .45; }
+.profile-body { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 32px; }
+.avatar {
+  width: 132px; height: 132px; border-radius: 50%; border: 1px solid #1d1d1d; display: grid; place-items: center;
+  font-family: var(--serif); font-weight: 700; font-size: 60px; color: #1d1d1d;
+}
+.profile-info { width: 100%; margin: 0; border-top: 1px solid #1d1d1d; }
+.profile-info div { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #1d1d1d; font-size: 14px; }
+.profile-info dt { color: #555; }
+.profile-info dd { margin: 0; }
+.profile-form { width: 100%; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 680px) {
+  .inv-form { grid-template-columns: 1fr; }
+  .admin-actions { gap: 12px; }
+}
