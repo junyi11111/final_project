@@ -4,6 +4,7 @@ import { db } from '../firebase'
 import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { getSortStrategy, sortRentals, DEFAULT_SORT } from '../sort/rentalSort'
 import SortSelect from '../components/SortSelect'
+import EquipmentThumb from '../components/EquipmentThumb'
 import { api } from '../api'
 import { notifications } from '../notify/NotificationCenter'
 
@@ -91,84 +92,106 @@ export default function AdminPage() {
 
   const visible = sortRentals(rentals.filter((r) => filter === 'ALL' || r.status === filter), getSortStrategy(sortKey))
 
-  if (loading) return <p className="muted">불러오는 중…</p>
+  if (loading) return <p className="muted center-text">불러오는 중…</p>
+
+  const countOf = (f) => (f === 'ALL' ? rentals.length : rentals.filter((r) => r.status === f).length)
 
   return (
-    <section>
-      <h2>대여 신청 관리</h2>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="tabs">
+    <section className="mine admin">
+      <header className="page-hero hero-title">
+        <p className="hero-kicker">Rental Management</p>
+        <h2 className="hero-big page-hero-big">
+          <span className="hero-line2">Admin<span className="hero-bars" />Desk</span>
+        </h2>
+        <p className="page-hero-sub">승인 대기 {countOf('REQUESTED')}건 · 수령 대기 {countOf('APPROVED')}건 · 대여 중 {countOf('RENTED')}건</p>
+      </header>
+
+      {error && <p className="error center-text" role="alert">{error}</p>}
+
+      <div className="cat-pills" role="tablist" aria-label="상태">
         {FILTERS.map((f) => (
-          <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
-            {f === 'ALL' ? '전체' : STATUS_LABEL[f]} ({f === 'ALL' ? rentals.length : rentals.filter((r) => r.status === f).length})
+          <button key={f} type="button" role="tab" aria-selected={filter === f}
+            className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
+            {f === 'ALL' ? '전체' : STATUS_LABEL[f]} {countOf(f)}
           </button>
         ))}
       </div>
-      <SortSelect value={sortKey} onChange={setSortKey} />
-      {visible.length === 0 ? <p className="empty">해당 상태의 신청이 없습니다.</p> : (
-        <table className="table">
-          <thead><tr><th>장비</th><th>신청자</th><th>기간</th><th>목적·메모</th><th>상태</th><th>처리</th></tr></thead>
-          <tbody>
-            {visible.map((r) => (
-              <tr key={r.id}>
-                <td>{r.equipmentName}</td>
-                <td>{r.userName}</td>
-                <td>{r.startDate} ~ {r.endDate}</td>
-                <td>{r.purpose}{r.memo && <div className="muted small">메모: {r.memo}</div>}</td>
-                <td><span className={`badge ${r.status}`}>{STATUS_LABEL[r.status]}</span></td>
-                <td className="actions">
-                  {r.status === 'REQUESTED' && <>
-                    <button className="primary" disabled={busy === r.id} onClick={() => act(r, 'approve')}>승인</button>
-                    <button className="danger" disabled={busy === r.id} onClick={() => act(r, 'reject')}>거절</button>
-                  </>}
-                  {r.status === 'APPROVED' && <button className="primary" disabled={busy === r.id} onClick={() => act(r, 'pickup')}>수령 처리</button>}
-                  {r.status === 'RENTED' && <button className="primary" disabled={busy === r.id} onClick={() => act(r, 'return')}>반납 확인</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mine-toolbar"><SortSelect value={sortKey} onChange={setSortKey} /></div>
+      {visible.length === 0 ? <p className="mine-empty-small">해당 상태의 신청이 없습니다.</p> : (
+        <ul className="mine-list">
+          {visible.map((r) => (
+            <li key={r.id} className="mine-row">
+              <EquipmentThumb equipmentId={r.equipmentId} name={r.equipmentName} />
+              <div className="mine-info">
+                <h3 className="mine-name">{r.equipmentName}</h3>
+                <p className="mine-period">{r.startDate} — {r.endDate}</p>
+                <p className="mine-purpose"><strong>{r.userName}</strong> · {r.purpose}</p>
+                {r.memo && <p className="muted small">메모: {r.memo}</p>}
+                {r.status === 'REJECTED' && r.rejectReason && <p className="muted small">거절 사유: {r.rejectReason}</p>}
+              </div>
+              <div className="mine-side">
+                <span className={`status-pill ${r.status}`}>{STATUS_LABEL[r.status]}</span>
+                {r.status === 'REQUESTED' && <div className="admin-actions">
+                  <button className="box-dark" disabled={busy === r.id} onClick={() => act(r, 'approve')}>승인</button>
+                  <button className="text-btn danger-text" disabled={busy === r.id} onClick={() => act(r, 'reject')}>거절</button>
+                </div>}
+                {r.status === 'APPROVED' && <button className="box-dark" disabled={busy === r.id} onClick={() => act(r, 'pickup')}>수령 처리</button>}
+                {r.status === 'RENTED' && <button className="box-dark" disabled={busy === r.id} onClick={() => act(r, 'return')}>반납 확인</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
 
-      <h2>장비 관리</h2>
-      <form className="card row wrap" onSubmit={addEquipment}>
+      <header className="sub-head">
+        <h2>Inventory</h2>
+        <p>장비 관리</p>
+      </header>
+      <form className="inv-form" onSubmit={addEquipment}>
         <input placeholder="장비 이름" value={newItem.name} onChange={(e) => setNewItem({ ...newItem, name: e.target.value })} />
-        <input placeholder="분류 (예: 촬영)" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
+        <input placeholder="분류 (예: 스포츠)" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
         <input placeholder="설명" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
-        <button className="primary" disabled={busy === 'new'}>장비 등록</button>
+        <button className="box-dark" disabled={busy === 'new'}>장비 등록</button>
       </form>
-      <table className="table">
-        <thead><tr><th>이름</th><th>분류</th><th>설명</th><th>상태</th><th>대여 횟수</th><th></th></tr></thead>
-        <tbody>
-          {equipment.map((item) => editing?.id === item.id ? (
-            <tr key={item.id}>
-              <td><input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></td>
-              <td><input value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })} /></td>
-              <td><input value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></td>
-              <td colSpan={2}></td>
-              <td className="actions">
-                <button className="primary" onClick={saveEdit} disabled={busy === item.id}>저장</button>
-                <button className="ghost" onClick={() => setEditing(null)}>취소</button>
-              </td>
-            </tr>
-          ) : (
-            <tr key={item.id} className={item.active ? '' : 'inactive'}>
-              <td>{item.name}</td>
-              <td>{item.category}</td>
-              <td>{item.description}</td>
-              <td>{!item.active ? '비활성' : item.currentRentalId ? '대여 중' : '보관 중'}</td>
-              <td>{item.rentCount || 0}</td>
-              <td className="actions">
-                <button className="ghost" onClick={() => setEditing(item)}>수정</button>
-                <button className={item.active ? 'danger' : 'primary'} disabled={busy === item.id}
-                  onClick={() => run(item.id, () => api.updateEquipment(item.id, { active: !item.active }))}>
-                  {item.active ? '비활성화' : '다시 활성화'}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="mine-list">
+        {equipment.map((item) => (
+          <li key={item.id} className={`mine-row inv-row ${item.active ? '' : 'inactive'}`}>
+            <EquipmentThumb equipmentId={item.id} name={item.name} />
+            {editing?.id === item.id ? (
+              <div className="mine-info inv-edit">
+                <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} aria-label="장비 이름" />
+                <input value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })} aria-label="분류" />
+                <input value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} aria-label="설명" />
+              </div>
+            ) : (
+              <div className="mine-info">
+                <h3 className="mine-name">{item.name}</h3>
+                <p className="mine-purpose">{item.category}{item.description ? ` · ${item.description}` : ''}</p>
+                <p className="muted small">대여 {item.rentCount || 0}회 · 신청 {item.requestCount || 0}회</p>
+              </div>
+            )}
+            <div className="mine-side">
+              <span className={`status-pill ${!item.active ? 'CANCELLED' : item.currentRentalId ? 'RENTED' : 'REQUESTED'}`}>
+                {!item.active ? '비활성' : item.currentRentalId ? '대여 중' : '보관 중'}
+              </span>
+              {editing?.id === item.id ? (
+                <div className="admin-actions">
+                  <button className="box-dark" onClick={saveEdit} disabled={busy === item.id}>저장</button>
+                  <button className="text-btn" onClick={() => setEditing(null)}>취소</button>
+                </div>
+              ) : (
+                <div className="admin-actions">
+                  <button className="text-btn" onClick={() => setEditing(item)}>수정</button>
+                  <button className={`text-btn ${item.active ? 'danger-text' : ''}`} disabled={busy === item.id}
+                    onClick={() => run(item.id, () => api.updateEquipment(item.id, { active: !item.active }))}>
+                    {item.active ? '비활성화' : '다시 활성화'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

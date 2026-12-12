@@ -25,16 +25,31 @@ export default function ProfilePage({ user, profile }) {
     }
   }
 
+  const initial = (profile?.displayName || user.email || '?').slice(0, 1).toUpperCase()
+
   return (
-    <section>
-      <h2>내 정보</h2>
-      <form className="card stack narrow" onSubmit={save}>
-        <p>이메일: {user.email}</p>
-        <p>역할: {profile?.role === 'admin' ? '관리자' : '일반 사용자'}</p>
-        <label>이름<input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} /></label>
-        {error && <p className="error">{error}</p>}
-        <button className="primary" disabled={saving}>{saving ? '저장 중…' : '저장'}</button>
-      </form>
+    <section className="mine profile">
+      <header className="page-hero hero-title">
+        <p className="hero-kicker">Account</p>
+        <h2 className="hero-big page-hero-big">
+          <span className="hero-line2">My<span className="hero-bars" />Profile</span>
+        </h2>
+      </header>
+
+      <div className="profile-body">
+        <div className="avatar" aria-hidden="true">{initial}</div>
+        <dl className="profile-info">
+          <div><dt>이메일</dt><dd>{user.email}</dd></div>
+          <div><dt>역할</dt><dd>{profile?.role === 'admin' ? '관리자' : '일반 사용자'}</dd></div>
+        </dl>
+        <form className="profile-form" onSubmit={save}>
+          <label className="login-field">이름
+            <input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button className="primary login-submit" disabled={saving}>{saving ? '저장 중…' : 'Save'}</button>
+        </form>
+      </div>
     </section>
   )
 }
