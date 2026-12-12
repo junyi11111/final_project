@@ -27,8 +27,8 @@
 | 사용자 | 기능 |
 |---|---|
 | 비로그인 | 로그인·회원가입 화면만 사용 가능 (보호 데이터 요청은 Rules·서버가 거절) |
-| 일반 사용자 | 물품 목록·분류·남은 수량 보기, 달력으로 대여 신청(1인 1개, 최대 7일, 남은 수량이 없는 날짜는 흐리게 선택 불가), 내 신청 목록·정렬, 신청 상태에서 메모 수정, 신청·승인 상태에서 취소, 관심 물품 추가·메모·삭제, 이름 수정 |
-| 관리자 | 전체 신청 보기(상태 필터·정렬), 승인·거절(사유 필수)·수령 처리·반납 확인, 물품 등록·수정(수량 포함)·비활성화 |
+| 일반 사용자 | 물품 목록·분류·남은 수량 보기, 달력으로 대여 신청(1인 1개, 최대 7일, 남은 수량이 없는 날짜는 흐리게 선택 불가), 내 신청 목록·정렬, 신청 상태에서 메모 수정, 신청·승인 상태에서 취소, 관심 물품 추가·메모·삭제, 이름·프로필 사진 수정 |
+| 관리자 | 전체 신청 보기(상태 필터·정렬), 승인·거절(사유 필수)·수령 처리·반납 확인, 물품 등록·수정(수량·사진 포함)·비활성화 |
 
 - 물품마다 **수량**이 있고 신청 1건 = 1개입니다. 같은 날 승인·대여 중인 수가 수량에 닿으면 그날은 마감됩니다.
 - 물품은 대여 이력이 참조하므로 **삭제하지 않고 비활성화**합니다(목록에는 흑백으로 남고 신청 불가). 신청도 삭제 대신 **취소·거절 상태**로 남깁니다.
@@ -118,6 +118,7 @@ cp client/.env.example client/.env.local        # Firebase 웹 설정 입력
 | `GOOGLE_APPLICATION_CREDENTIALS` | 서비스 계정 키 JSON 파일의 **절대 경로** |
 | `FIREBASE_PROJECT_ID` | Firebase 프로젝트 ID |
 | `PORT` | API 서버 포트 (기본 3000) |
+| `UPLOAD_DIR` | (선택) 업로드 사진 저장 폴더. 기본 `~/rental-uploads` — 저장소 밖 |
 
 **`client/.env.local`** (예시: `client/.env.example`, 배포 서버에서는 `client/.env.production.local`)
 
@@ -166,7 +167,7 @@ GitHub Actions가 모든 PR과 `main`에서 위 lint·테스트·빌드를 실�
 
 | 파일 | 역할 |
 |---|---|
-| `deploy/nginx.conf` | 80번 포트: `client/dist` 제공(새로고침 시 `index.html`로 SPA 처리), `/api/`는 `127.0.0.1:3000`으로 전달 |
+| `deploy/nginx.conf` | 80번 포트: `client/dist` 제공(새로고침 시 `index.html`로 SPA 처리), `/api/`는 `127.0.0.1:3000`으로 전달(본문 32KB 제한, 사진 업로드 경로만 1MB). 바꾸면 서버에서 `sudo cp ~/app/deploy/nginx.conf /etc/nginx/sites-available/rental && sudo nginx -t && sudo systemctl reload nginx` |
 | `deploy/ecosystem.config.cjs` | pm2 앱 `rental-api` (server/src/index.js) |
 | `deploy/deploy.sh` | `git pull` → 서버·화면 의존성 설치 → 화면 빌드 → pm2 재시작 → **API 헬스 체크 통과까지 대기** |
 

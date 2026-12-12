@@ -336,17 +336,13 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 .box-dark:hover:not(:disabled) { background: #000; }
 .admin-actions { display: flex; align-items: center; gap: 14px; }
 .admin .cat-pills { margin-bottom: 24px; }
-.inv-form { display: grid; grid-template-columns: 1fr 1fr 2fr 70px auto; gap: 20px; align-items: end; padding-bottom: 24px; border-bottom: 1px solid #1d1d1d; }
+.inv-form { display: grid; grid-template-columns: 1fr 1fr 2fr 70px 56px auto; gap: 20px; align-items: end; padding-bottom: 24px; border-bottom: 1px solid #1d1d1d; }
 .inv-form input, .inv-edit input { border: 0; border-bottom: 1px solid #1d1d1d; border-radius: 0; padding: 8px 0; background: transparent; font-size: 14px; }
 .inv-edit { gap: 10px; }
 .inv-qty { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #777; }
 .inv-qty input { width: 100%; max-width: 90px; }
 .inv-row.inactive .thumb, .inv-row.inactive .mine-info { opacity: .45; }
 .profile-body { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 32px; }
-.avatar {
-  width: 132px; height: 132px; border-radius: 50%; border: 1px solid #1d1d1d; display: grid; place-items: center;
-  font-family: var(--serif); font-weight: 700; font-size: 60px; color: #1d1d1d;
-}
 .profile-info { width: 100%; margin: 0; border-top: 1px solid #1d1d1d; }
 .profile-info div { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #1d1d1d; font-size: 14px; }
 .profile-info dt { color: #555; }
@@ -388,3 +384,19 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 .item.off .item-name, .item.off .item-meta, .item.off .item-desc { color: #a8a8a8; }
 .item.off .star { visibility: hidden; }
 .item-rent:disabled { background: #d6d6d6; border-color: #d6d6d6; color: #fff; cursor: not-allowed; }
+
+/* ---------- 프로필 사진 · 물품 사진 업로드 ---------- */
+.avatar-img { display: block; border-radius: 50%; object-fit: cover; background: #e6e6e6; flex: none; }
+.header-avatar { display: inline-flex; border-radius: 50%; }
+.header-avatar .avatar-img { border: 1px solid #1d1d1d; }
+.avatar-edit { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.avatar-lg { border: 1px solid #1d1d1d; }
+.avatar-actions { display: flex; gap: 16px; }
+.file-btn { cursor: pointer; }
+.file-btn.busy { opacity: .5; pointer-events: none; }
+.inv-photo { width: 56px; height: 56px; border: 1px dashed #1d1d1d; display: grid; place-items: center; cursor: pointer; font-size: 11px; color: #555; overflow: hidden; }
+.inv-photo img { width: 100%; height: 100%; object-fit: contain; }
+/* 좁은 화면: 이름 상자는 숨기고 동그란 사진(누르면 내 정보)만 */
+@media (max-width: 560px) {
+  .site-user .user-name { display: none; }
+}

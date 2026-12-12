@@ -2,7 +2,14 @@
 // 실제 Firebase 프로젝트에는 접근하지 않는다 (projectId가 demo- 로 시작하면 에뮬레이터 전용).
 import { Timestamp } from 'firebase-admin/firestore';
 import FirebaseAdmin from '../src/infra/FirebaseAdmin.js';
+import { mkdtempSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { buildApp } from '../src/compose.js';
+
+// 업로드 사진은 테스트마다 임시 폴더에 저장한다 (실제 업로드 폴더를 건드리지 않음)
+process.env.UPLOAD_DIR ||= mkdtempSync(path.join(os.tmpdir(), 'rental-uploads-'));
+export const UPLOAD_DIR = process.env.UPLOAD_DIR;
 
 export const PROJECT = process.env.FIREBASE_PROJECT_ID;
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;

@@ -49,6 +49,11 @@ export function createRentalApi({ getToken, fetchImpl = (...a) => fetch(...a), b
     /** 물품의 예약된 기간(날짜만)과 내 진행 중 신청 기간 */
     getSchedule: (equipmentId) => request('GET', `/api/equipment/${encodeURIComponent(equipmentId)}/schedule`),
     createEquipment: (data) => request('POST', '/api/equipment', data),
+    /** 물품 사진 올리기 (관리자). image = data URL */
+    uploadEquipmentImage: (equipmentId, image) => request('PUT', `/api/equipment/${encodeURIComponent(equipmentId)}/image`, { image }),
+    /** 내 프로필 사진 올리기 / 기본 사진으로 */
+    uploadAvatar: (image) => request('PUT', '/api/me/avatar', { image }),
+    resetAvatar: () => request('DELETE', '/api/me/avatar'),
     updateEquipment: (id, patch) => request('PATCH', `/api/equipment/${encodeURIComponent(id)}`, patch),
   }
 }

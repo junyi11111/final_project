@@ -3,11 +3,45 @@ import { doc, updateDoc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { toUserMessage } from '../adapters/firebase'
 import { notifications } from '../notify/NotificationCenter'
+import { api } from '../api'
+import Avatar from '../components/Avatar'
+import { resizeImage, ACCEPT } from '../images/resizeImage'
 
 export default function ProfilePage({ user, profile }) {
   const [name, setName] = useState(profile?.displayName || '')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(false)
+
+  // 사진 변경: 화면에서 정사각형·320px로 줄여 올린다. 프로필 문서는 서버가 바꾸고, 헤더는 실시간 구독으로 바로 반영된다
+  async function changePhoto(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setError('')
+    setPhotoBusy(true)
+    try {
+      await api.uploadAvatar(await resizeImage(file, { max: 320, square: true }))
+      notifications.success('프로필 사진을 바꿨습니다.')
+    } catch (err) {
+      setError(toUserMessage(err, '사진을 올리지 못했습니다.'))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  async function resetPhoto() {
+    setError('')
+    setPhotoBusy(true)
+    try {
+      await api.resetAvatar()
+      notifications.info('기본 프로필 사진으로 바꿨습니다.')
+    } catch (err) {
+      setError(toUserMessage(err, '바꾸지 못했습니다.'))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
 
   async function save(e) {
     e.preventDefault()
@@ -25,8 +59,6 @@ export default function ProfilePage({ user, profile }) {
     }
   }
 
-  const initial = (profile?.displayName || user.email || '?').slice(0, 1).toUpperCase()
-
   return (
     <section className="mine profile">
       <header className="page-hero hero-title">
@@ -37,7 +69,18 @@ export default function ProfilePage({ user, profile }) {
       </header>
 
       <div className="profile-body">
-        <div className="avatar" aria-hidden="true">{initial}</div>
+        <div className="avatar-edit">
+          <Avatar src={profile?.photoURL} size={132} className="avatar-lg" alt="프로필 사진" />
+          <div className="avatar-actions">
+            <label className={`text-btn file-btn ${photoBusy ? 'busy' : ''}`}>
+              {photoBusy ? '올리는 중…' : '사진 변경'}
+              <input type="file" accept={ACCEPT} onChange={changePhoto} disabled={photoBusy} hidden />
+            </label>
+            {profile?.photoURL && (
+              <button type="button" className="text-btn" onClick={resetPhoto} disabled={photoBusy}>기본 사진으로</button>
+            )}
+          </div>
+        </div>
         <dl className="profile-info">
           <div><dt>이메일</dt><dd>{user.email}</dd></div>
           <div><dt>역할</dt><dd>{profile?.role === 'admin' ? '관리자' : '일반 사용자'}</dd></div>

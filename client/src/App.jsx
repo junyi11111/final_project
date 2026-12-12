@@ -53,7 +53,7 @@ export default function App() {
 
   return (
     <div className="layout">
-      <Header displayName={profile?.displayName || user.email} isAdmin={isAdmin} onLogout={() => signOut(auth)} />
+      <Header displayName={profile?.displayName || user.email} photoURL={profile?.photoURL} isAdmin={isAdmin} onLogout={() => signOut(auth)} />
       <main className={location.pathname === '/' ? 'full' : ''}>
         <Routes>
           <Route path="/" element={<HomePage />} />

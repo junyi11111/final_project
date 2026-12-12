@@ -10,6 +10,7 @@ import { CreateRentalCommand } from './commands/rentalCommands.js';
 import { RentalCommandFactory } from './commands/RentalCommandFactory.js';
 import { getEquipmentSchedule } from './queries/equipmentSchedule.js';
 import { CreateEquipmentCommand, UpdateEquipmentCommand } from './commands/equipmentCommands.js';
+import { parseImageDataUrl } from './domain/image.js';
 
 /**
  * @param {object} deps
@@ -17,12 +18,20 @@ import { CreateEquipmentCommand, UpdateEquipmentCommand } from './commands/equip
  * @param {(token: string) => Promise<{uid: string, email?: string}>} deps.verifyToken  ID 토큰 검증 함수
  * @param {() => Date} [deps.clock]  현재 시각 (테스트에서 고정 가능)
  * @param {object} [deps.logger]  명령 실행 로그 출력 대상
+ * @param {{ dir: string, save: Function, remove: Function }} [deps.imageStore]  업로드 사진 저장소
  */
-export function createApp({ uow, verifyToken, clock = () => new Date(), logger = console }) {
+export function createApp({ uow, verifyToken, clock = () => new Date(), logger = console, imageStore }) {
   const app = express();
   const bus = new CommandBus({ uow, clock, logger });
   const rentalRequestChain = buildRentalRequestChain(clock);
-  app.use(express.json({ limit: '20kb' }));
+  // 사진 업로드 경로만 큰 본문(1MB)을 허용하고, 나머지는 작게 제한한다
+  const IMAGE_ROUTE = /^\/api\/(me\/avatar|equipment\/[^/]+\/image)$/;
+  const smallJson = express.json({ limit: '20kb' });
+  const imageJson = express.json({ limit: '1mb' });
+  app.use((req, res, next) => (IMAGE_ROUTE.test(req.path) ? imageJson : smallJson)(req, res, next));
+
+  // 업로드된 사진 제공 (파일 이름이 무작위라 오래 캐시해도 안전)
+  if (imageStore) app.use('/api/images', express.static(imageStore.dir, { immutable: true, maxAge: '365d', index: false }));
 
   // ---------- 인증 / 권한 ----------
   async function authenticate(req, res, next) {
@@ -125,6 +134,57 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
     res.json({ id: req.params.id });
   }));
 
+  // ---------- 사진 업로드 ----------
+  // 파일을 먼저 저장하고 문서를 바꾼다. 문서 저장이 실패하면 새 파일을 지우고, 성공하면 예전 파일을 지운다.
+  async function replaceImage(kind, buffer, ext, writeDoc) {
+    if (!imageStore) throw fail(503, 'IMAGES_DISABLED', '사진 저장소가 설정되지 않았습니다.');
+    const url = await imageStore.save(kind, buffer, ext);
+    let previous;
+    try {
+      previous = await writeDoc(url);
+    } catch (err) {
+      await imageStore.remove(url);
+      throw err;
+    }
+    await imageStore.remove(previous);
+    return url;
+  }
+
+  app.put('/api/equipment/:id/image', authenticate, requireAdmin, wrap(async (req, res) => {
+    const { buffer, ext } = parseImageDataUrl(req.body?.image);
+    const imageUrl = await replaceImage('equipment', buffer, ext, (url) => uow.run(async ({ equipment }) => {
+      const item = await equipment.findById(req.params.id);
+      if (!item) throw fail(404, 'NOT_FOUND', '장비를 찾을 수 없습니다.');
+      equipment.update(item.id, { imageUrl: url, updatedAt: clock() });
+      return item.imageUrl;
+    }));
+    logger.info?.(`[image] equipment=${req.params.id} by=${req.user.uid}`);
+    res.json({ imageUrl });
+  }));
+
+  app.put('/api/me/avatar', authenticate, wrap(async (req, res) => {
+    const { buffer, ext } = parseImageDataUrl(req.body?.image);
+    const photoURL = await replaceImage('avatars', buffer, ext, (url) => uow.run(async ({ users }) => {
+      const me = await users.findById(req.user.uid);
+      if (!me) throw fail(404, 'NOT_FOUND', '사용자 정보를 찾을 수 없습니다.');
+      users.update(req.user.uid, { photoURL: url });
+      return me.photoURL;
+    }));
+    res.json({ photoURL });
+  }));
+
+  // 기본 사진으로 되돌리기
+  app.delete('/api/me/avatar', authenticate, wrap(async (req, res) => {
+    const previous = await uow.run(async ({ users }) => {
+      const me = await users.findById(req.user.uid);
+      if (!me) throw fail(404, 'NOT_FOUND', '사용자 정보를 찾을 수 없습니다.');
+      users.update(req.user.uid, { photoURL: null });
+      return me.photoURL;
+    });
+    await imageStore?.remove(previous);
+    res.json({ photoURL: null });
+  }));
+
   app.use('/api', (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: '없는 API입니다.' } }));
 
   // 오류 응답 형식 통일
@@ -132,6 +192,8 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
   app.use((err, req, res, next) => {
     if (err.type === 'entity.parse.failed')
       return res.status(400).json({ error: { code: 'INVALID_INPUT', message: '요청 형식이 올바르지 않습니다.' } });
+    if (err.type === 'entity.too.large')
+      return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: '요청이 너무 큽니다. 사진은 더 작게 줄여서 올려 주세요.' } });
     const status = err.status || 500;
     if (status >= 500) console.error(err);
     res.status(status).json({
