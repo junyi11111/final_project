@@ -5,6 +5,7 @@ import {
 import { db } from '../firebase'
 import { toUserMessage, fromSnapshot, newestFirst } from '../adapters/firebase'
 import { api } from '../api'
+import { notifications } from '../notify/NotificationCenter'
 
 const STATUS_LABEL = {
   REQUESTED: '신청', APPROVED: '승인', RENTED: '대여 중',
@@ -43,6 +44,7 @@ export default function MyRentalsPage({ user }) {
     setError('')
     try {
       await api.cancel(rental.id)
+      notifications.success(`'${rental.equipmentName}' 신청을 취소했습니다.`)
       await load()
     } catch (err) {
       setError(toUserMessage(err, '취소하지 못했습니다.'))
@@ -58,6 +60,7 @@ export default function MyRentalsPage({ user }) {
     try {
       await updateDoc(doc(db, 'rentals', rental.id), { memo: memoDraft[rental.id] ?? '' })
       setMemoDraft({ ...memoDraft, [rental.id]: undefined })
+      notifications.success('메모를 저장했습니다.')
       await load()
     } catch (err) {
       setError(toUserMessage(err, '메모를 저장하지 못했습니다.', {
@@ -72,6 +75,7 @@ export default function MyRentalsPage({ user }) {
     try {
       await updateDoc(doc(db, 'users', user.uid, 'favorites', fav.id), { note: noteDraft[fav.id] ?? '' })
       setNoteDraft({ ...noteDraft, [fav.id]: undefined })
+      notifications.success('관심 장비 메모를 저장했습니다.')
       await load()
     } catch (err) {
       setError(toUserMessage(err, '관심 장비 메모를 저장하지 못했습니다.'))
@@ -81,6 +85,7 @@ export default function MyRentalsPage({ user }) {
   async function removeFavorite(fav) {
     try {
       await deleteDoc(doc(db, 'users', user.uid, 'favorites', fav.id))
+      notifications.info(`'${fav.equipmentName}'을(를) 관심 장비에서 뺐습니다.`)
       await load()
     } catch (err) {
       setError(toUserMessage(err, '관심 장비를 삭제하지 못했습니다.'))
