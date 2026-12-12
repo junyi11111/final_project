@@ -19,6 +19,7 @@ const STATUS_LABEL = {
 export default function MyRentalsPage({ user }) {
   const [rentals, setRentals] = useState([])
   const [favorites, setFavorites] = useState([])
+  const [imageOf, setImageOf] = useState({}) // 물품 id → 사진 주소 (관리자가 올린 사진 포함)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
@@ -35,6 +36,8 @@ export default function MyRentalsPage({ user }) {
       setRentals(snap.docs.map(fromSnapshot))
       const favSnap = await getDocs(collection(db, 'users', user.uid, 'favorites'))
       setFavorites(favSnap.docs.map(fromSnapshot))
+      const eqSnap = await getDocs(collection(db, 'equipment'))
+      setImageOf(Object.fromEntries(eqSnap.docs.map((d) => [d.id, d.get('imageUrl')])))
     } catch (err) {
       setError(toUserMessage(err, '목록을 불러오지 못했습니다.'))
     } finally {
@@ -125,7 +128,7 @@ export default function MyRentalsPage({ user }) {
           <ul className="mine-list">
             {sorted.map((r) => (
               <li key={r.id} className="mine-row">
-                <EquipmentThumb equipmentId={r.equipmentId} name={r.equipmentName} />
+                <EquipmentThumb equipmentId={r.equipmentId} src={imageOf[r.equipmentId]} name={r.equipmentName} />
                 <div className="mine-info">
                   <h3 className="mine-name">{r.equipmentName}</h3>
                   <p className="mine-period">{r.startDate} — {r.endDate}</p>
@@ -162,7 +165,7 @@ export default function MyRentalsPage({ user }) {
         <div className="fav-grid">
           {favorites.map((f) => (
             <article key={f.id} className="fav">
-              <EquipmentThumb equipmentId={f.id} name={f.equipmentName} className="fav-thumb" />
+              <EquipmentThumb equipmentId={f.id} src={imageOf[f.id]} name={f.equipmentName} className="fav-thumb" />
               <h3 className="mine-name">{f.equipmentName}</h3>
               <input placeholder="메모" maxLength={100} value={noteDraft[f.id] ?? f.note ?? ''}
                 onChange={(e) => setNoteDraft({ ...noteDraft, [f.id]: e.target.value })} />

@@ -48,6 +48,7 @@ erDiagram
     string email
     string displayName "1~30자"
     string role "user | admin"
+    string photoURL "업로드한 프로필 사진 주소 (없으면 기본 사진)"
     timestamp createdAt
   }
   favorites {
@@ -166,6 +167,9 @@ stateDiagram-v2
 | 메서드 · 경로 | 주체 | 요청 본문 | 성공 | 대표 오류 |
 |---|---|---|---|---|
 | `GET /api/health` | 누구나 | — | 200 `{ok}` | — |
+| `PUT /api/equipment/:id/image` | 관리자 | `image`(data URL, webp·jpg·png, 700KB 이하) | 200 `{imageUrl}` | 400 INVALID_IMAGE(형식·실제 바이트 검사), 403, 404, 413 |
+| `PUT /api/me/avatar` · `DELETE /api/me/avatar` | 본인 | `image` / — | 200 `{photoURL}` (삭제 시 null → 기본 사진) | 400, 401, 413 |
+| `GET /api/images/...` | 누구나 | — | 업로드 사진 (무작위 파일 이름, 1년 캐시) | 404 |
 | `GET /api/equipment/:id/schedule` | 로그인 사용자 | — | 200 `{quantity, full:[{startDate,endDate}], mine:[…]}` — 남은 수량이 없는 날짜 구간(날짜만, 신청자 정보 없음)과 본인 진행 중 신청 | 401, 404 |
 | `POST /api/rentals` | 로그인 사용자 | `requestId, equipmentId, startDate, endDate, purpose` | 201 `{id}` / 같은 요청 재전송 200 `{id, duplicate:true}` | 400 INVALID_INPUT·INVALID_PERIOD, 404, 409 EQUIPMENT_INACTIVE·PERIOD_UNAVAILABLE(기간 중 남은 수량 없음)·DUPLICATE_REQUEST(1인 1개) |
 | `POST /api/rentals/:id/approve` | 관리자 | — | 200 `{id, status}` | 403, 404, 409 INVALID_STATE·PERIOD_CONFLICT·EQUIPMENT_INACTIVE |

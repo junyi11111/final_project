@@ -7,6 +7,7 @@ import SortSelect from '../components/SortSelect'
 import EquipmentThumb from '../components/EquipmentThumb'
 import { api } from '../api'
 import { remainingOf, totalOf } from '../equipment/stock'
+import { resizeImage, ACCEPT } from '../images/resizeImage'
 import { notifications } from '../notify/NotificationCenter'
 
 const STATUS_LABEL = {
@@ -23,6 +24,7 @@ export default function AdminPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(null)
   const [newItem, setNewItem] = useState({ name: '', category: '', description: '', quantity: 1 })
+  const [newPhoto, setNewPhoto] = useState(null) // 등록할 때 함께 올릴 사진 (data URL)
   const [editing, setEditing] = useState(null)
   const [sortKey, setSortKey] = useState(DEFAULT_SORT)
 
@@ -74,11 +76,34 @@ export default function AdminPage() {
   async function addEquipment(e) {
     e.preventDefault()
     if (!newItem.name.trim() || !newItem.category.trim()) return setError('장비 이름과 분류를 입력해 주세요.')
-    const ok = await run('new', () => api.createEquipment(newItem))
+    // 물품을 만든 뒤 사진을 올린다 (사진 실패 시 물품은 남고, 목록에서 다시 올릴 수 있음)
+    const ok = await run('new', async () => {
+      const { id } = await api.createEquipment(newItem)
+      if (newPhoto) await api.uploadEquipmentImage(id, newPhoto)
+    })
     if (ok) {
       setNewItem({ name: '', category: '', description: '', quantity: 1 })
+      setNewPhoto(null)
       notifications.success('장비를 등록했습니다.')
     }
+  }
+
+  async function pickPhoto(e, onReady) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      onReady(await resizeImage(file, { max: 800 }))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function changeItemPhoto(e, item) {
+    await pickPhoto(e, async (image) => {
+      const ok = await run(item.id, () => api.uploadEquipmentImage(item.id, image))
+      if (ok) notifications.success(`'${item.name}' 사진을 바꿨습니다.`)
+    })
   }
 
   async function saveEdit(e) {
@@ -92,6 +117,7 @@ export default function AdminPage() {
     }
   }
 
+  const imageOf = Object.fromEntries(equipment.map((e) => [e.id, e.imageUrl]))
   const visible = sortRentals(rentals.filter((r) => filter === 'ALL' || r.status === filter), getSortStrategy(sortKey))
 
   if (loading) return <p className="muted center-text">불러오는 중…</p>
@@ -123,7 +149,7 @@ export default function AdminPage() {
         <ul className="mine-list">
           {visible.map((r) => (
             <li key={r.id} className="mine-row">
-              <EquipmentThumb equipmentId={r.equipmentId} name={r.equipmentName} />
+              <EquipmentThumb equipmentId={r.equipmentId} src={imageOf[r.equipmentId]} name={r.equipmentName} />
               <div className="mine-info">
                 <h3 className="mine-name">{r.equipmentName}</h3>
                 <p className="mine-period">{r.startDate} — {r.endDate}</p>
@@ -157,12 +183,16 @@ export default function AdminPage() {
           <input type="number" min="1" max="99" value={newItem.quantity}
             onChange={(e) => setNewItem({ ...newItem, quantity: Number(e.target.value) })} />
         </label>
+        <label className="inv-photo" title="사진 선택">
+          {newPhoto ? <img src={newPhoto} alt="선택한 사진" /> : <span>+ 사진</span>}
+          <input type="file" accept={ACCEPT} hidden onChange={(e) => pickPhoto(e, setNewPhoto)} />
+        </label>
         <button className="box-dark" disabled={busy === 'new'}>장비 등록</button>
       </form>
       <ul className="mine-list">
         {equipment.map((item) => (
           <li key={item.id} className={`mine-row inv-row ${item.active ? '' : 'inactive'}`}>
-            <EquipmentThumb equipmentId={item.id} name={item.name} />
+            <EquipmentThumb equipmentId={item.id} src={item.imageUrl} name={item.name} />
             {editing?.id === item.id ? (
               <div className="mine-info inv-edit">
                 <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} aria-label="장비 이름" />
@@ -194,6 +224,9 @@ export default function AdminPage() {
               ) : (
                 <div className="admin-actions">
                   <button className="text-btn" onClick={() => setEditing({ ...item, quantity: item.quantity || 1 })}>수정</button>
+                  <label className={`text-btn file-btn ${busy === item.id ? 'busy' : ''}`}>사진 변경
+                    <input type="file" accept={ACCEPT} hidden disabled={busy === item.id} onChange={(e) => changeItemPhoto(e, item)} />
+                  </label>
                   <button className={`text-btn ${item.active ? 'danger-text' : ''}`} disabled={busy === item.id}
                     onClick={() => run(item.id, () => api.updateEquipment(item.id, { active: !item.active }))}>
                     {item.active ? '비활성화' : '다시 활성화'}
