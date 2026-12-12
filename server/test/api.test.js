@@ -333,6 +333,25 @@ describe('예약 현황 · 예약된 기간 신청 거절', () => {
     expect(aliceView.body.mine).toEqual([]); // 승인·대여 중은 booked에만
   });
 
+  it('승인 건을 본인이 취소하면 예약 현황에서 바로 빠지고, 그 기간에 다른 사람이 신청할 수 있다', async () => {
+    const a = await createRental(asAlice, { startDate: day(3), endDate: day(4) });
+    await asAdmin('POST', `/api/rentals/${a}/approve`);
+    expect((await asBob('GET', '/api/equipment/cam/schedule')).body.booked).toEqual([{ startDate: day(3), endDate: day(4) }]);
+    expect((await asBob('POST', '/api/rentals', request({ startDate: day(3), endDate: day(3) }))).status).toBe(409);
+
+    expect((await asAlice('POST', `/api/rentals/${a}/cancel`)).status).toBe(200);
+    expect((await asBob('GET', '/api/equipment/cam/schedule')).body.booked).toEqual([]);
+    expect((await getDoc('equipment', 'cam')).reservedCount).toBe(0);
+    expect((await asBob('POST', '/api/rentals', request({ startDate: day(3), endDate: day(4) }))).status).toBe(201);
+  });
+
+  it('거절된 건도 예약 현황에 나오지 않는다', async () => {
+    const a = await createRental(asAlice, { startDate: day(3), endDate: day(4) });
+    await asAdmin('POST', `/api/rentals/${a}/reject`, { reason: '점검' });
+    const view = await asAlice('GET', '/api/equipment/cam/schedule');
+    expect(view.body).toMatchObject({ booked: [], mine: [] });
+  });
+
   it('예약 현황: 비로그인 401, 없는 물품 404', async () => {
     expect((await anon('GET', '/api/equipment/cam/schedule')).status).toBe(401);
     expect((await asBob('GET', '/api/equipment/nope/schedule')).status).toBe(404);

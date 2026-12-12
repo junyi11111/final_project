@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   collection, getDocs, query, where, doc, setDoc, deleteDoc, serverTimestamp,
 } from 'firebase/firestore'
@@ -7,6 +7,10 @@ import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { api } from '../api'
 import { notifications } from '../notify/NotificationCenter'
 import DateRangePicker from '../components/DateRangePicker'
+import { checkRange, todayKST } from '../calendar/dates'
+
+// 달력이 열려 있는 동안 예약 현황을 다시 불러오는 간격 (다른 사람의 취소·승인 반영)
+const SCHEDULE_REFRESH_MS = 10000
 
 // 요청 ID 생성. crypto.randomUUID()는 HTTPS/localhost에서만 제공되므로
 // HTTP 배포 환경에서도 동작하는 crypto.getRandomValues()를 사용한다. (Issue #1)
@@ -73,16 +77,45 @@ export default function EquipmentPage({ user }) {
   }
 
   // 예약된 기간은 서버가 날짜만 알려 준다 (다른 사람의 신청 문서는 Rules상 읽을 수 없음)
-  async function loadSchedule(id) {
-    setSchedule({ loading: true, booked: [], mine: [] })
+  // silent: 달력을 연 상태에서 다시 불러올 때는 '불러오는 중' 표시 없이 바꾼다
+  async function loadSchedule(id, { silent = false } = {}) {
+    if (!silent) setSchedule({ loading: true, booked: [], mine: [] })
     try {
       const { booked, mine } = await api.getSchedule(id)
+      if (openIdRef.current !== id) return // 그 사이 다른 물품을 열었으면 무시
       setSchedule({ loading: false, booked, mine })
+      // 이미 고른 기간이 새로 예약되었으면 선택을 풀고 알려 준다
+      setForm((f) => {
+        if (!f.startDate) return f
+        const check = checkRange(f.startDate, f.endDate || f.startDate, { today: todayKST(), booked, mine })
+        if (check.ok) return f
+        setFormError(`선택한 기간이 방금 예약되었습니다. ${check.reason}`)
+        return { ...f, startDate: '', endDate: '' }
+      })
     } catch (err) {
+      if (silent) return // 자동 새로고침 실패는 조용히 넘기고 다음 주기에 다시 시도
       setSchedule({ loading: false, booked: [], mine: [] })
       setFormError(toUserMessage(err, '예약 현황을 불러오지 못했습니다.'))
     }
   }
+
+  // 달력이 열려 있는 동안: 10초마다, 그리고 다른 탭·앱에서 돌아왔을 때 예약 현황을 다시 불러온다
+  // (예: 내 신청 탭에서 승인 건을 취소하고 돌아오면 그 날짜가 바로 선택 가능해짐)
+  const openIdRef = useRef(null)
+  useEffect(() => {
+    openIdRef.current = openId
+    if (!openId) return
+    const refresh = () => { if (document.visibilityState === 'visible') loadSchedule(openId, { silent: true }) }
+    const timer = setInterval(refresh, SCHEDULE_REFRESH_MS)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId])
 
   async function submit(e, item) {
     e.preventDefault()
