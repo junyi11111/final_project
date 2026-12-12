@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '../firebase'
-import { toUserMessage, fromSnapshot, newestFirst } from '../adapters/firebase'
+import { toUserMessage, fromSnapshot } from '../adapters/firebase'
+import { getSortStrategy, sortRentals, DEFAULT_SORT } from '../sort/rentalSort'
+import SortSelect from '../components/SortSelect'
 import { api } from '../api'
 import { notifications } from '../notify/NotificationCenter'
 
@@ -20,12 +22,13 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(null)
   const [newItem, setNewItem] = useState({ name: '', category: '', description: '' })
   const [editing, setEditing] = useState(null)
+  const [sortKey, setSortKey] = useState(DEFAULT_SORT)
 
   async function load() {
     setLoading(true)
     try {
       const [rs, es] = await Promise.all([getDocs(collection(db, 'rentals')), getDocs(collection(db, 'equipment'))])
-      setRentals(rs.docs.map(fromSnapshot).sort(newestFirst))
+      setRentals(rs.docs.map(fromSnapshot))
       setEquipment(es.docs.map(fromSnapshot).sort((a, b) => a.name.localeCompare(b.name)))
     } catch (err) {
       setError(toUserMessage(err, '데이터를 불러오지 못했습니다.'))
@@ -86,7 +89,7 @@ export default function AdminPage() {
     }
   }
 
-  const visible = rentals.filter((r) => filter === 'ALL' || r.status === filter)
+  const visible = sortRentals(rentals.filter((r) => filter === 'ALL' || r.status === filter), getSortStrategy(sortKey))
 
   if (loading) return <p className="muted">불러오는 중…</p>
 
@@ -101,6 +104,7 @@ export default function AdminPage() {
           </button>
         ))}
       </div>
+      <SortSelect value={sortKey} onChange={setSortKey} />
       {visible.length === 0 ? <p className="empty">해당 상태의 신청이 없습니다.</p> : (
         <table className="table">
           <thead><tr><th>장비</th><th>신청자</th><th>기간</th><th>목적·메모</th><th>상태</th><th>처리</th></tr></thead>
