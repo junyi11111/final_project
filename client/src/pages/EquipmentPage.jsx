@@ -169,7 +169,7 @@ export default function EquipmentPage({ user }) {
                 {item.category} · {item.currentRentalId ? '대여 중' : '보관 중'}
                 {item.reservedCount ? ` · 예약 ${item.reservedCount}건` : ''}
               </p>
-              {item.description && <p className="item-desc">{item.description}</p>}
+              <p className="item-desc" title={item.description || undefined}>{item.description}</p>
               {openId === item.id ? (
                 <form className="item-form" onSubmit={(e) => submit(e, item)}>
                   {schedule.loading ? <p className="muted small">예약 현황을 불러오는 중…</p> : (
