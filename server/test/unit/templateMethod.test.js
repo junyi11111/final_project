@@ -31,7 +31,7 @@ const ctx = (user, u = uow) => ({ uow: u, clock: () => NOW, user });
 
 beforeEach(async () => {
   uow = new InMemoryUnitOfWork({
-    equipment: { cam: { name: '카메라', active: true, requestCount: 0, reservedCount: 0, rentCount: 0, currentRentalId: null } },
+    equipment: { cam: { name: '카메라', active: true, requestCount: 0, reservedCount: 0, rentCount: 0, rentedCount: 0 } },
   });
   await new CreateRentalCommand({ requestId: 'r1', equipmentId: 'cam', startDate: '2026-12-21', endDate: '2026-12-22', purpose: '촬영' })
     .execute(ctx(alice));

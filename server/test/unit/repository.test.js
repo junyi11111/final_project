@@ -27,7 +27,7 @@ beforeEach(async () => {
       alice: { role: 'user', displayName: 'Alice' },
     },
     equipment: {
-      cam: { name: '카메라', active: true, requestCount: 0, reservedCount: 0, rentCount: 0, currentRentalId: null },
+      cam: { name: '카메라', active: true, requestCount: 0, reservedCount: 0, rentCount: 0, rentedCount: 0 },
     },
   });
   await new Promise((resolve) => {
@@ -79,7 +79,7 @@ describe('InMemoryUnitOfWork', () => {
     expect((await call('admin')('POST', '/api/rentals/request-0001/return')).status).toBe(500);
     const data = uow.snapshot();
     expect(data.rentals['request-0001'].status).toBe('RENTED');
-    expect(data.equipment.cam.currentRentalId).toBe('request-0001');
+    expect(data.equipment.cam.rentedCount).toBe(1);
     expect(data.equipment.cam.rentCount).toBe(0);
   });
 

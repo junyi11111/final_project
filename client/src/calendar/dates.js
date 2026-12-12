@@ -23,7 +23,7 @@ export function monthGrid(year, month) {
   return weeks
 }
 
-/** 날짜 상태: past(지난 날) · booked(승인·대여 중) · mine(내 진행 중 신청) · free */
+/** 날짜 상태: past(지난 날) · booked(남은 수량 없음 = 마감) · mine(내 진행 중 신청) · free */
 export function dayStatus(date, { today, booked = [], mine = [] }) {
   if (date < today) return 'past'
   if (booked.some((r) => inRange(date, r))) return 'booked'
@@ -37,8 +37,8 @@ export function checkRange(start, end, ctx, maxDays = MAX_DAYS) {
   if (daysBetween(start, end) > maxDays) return { ok: false, reason: `대여 기간은 최대 ${maxDays}일입니다.` }
   for (let d = start; d <= end; d = addDays(d, 1)) {
     const st = dayStatus(d, ctx)
-    if (st === 'booked') return { ok: false, reason: `${d}은(는) 이미 대여·예약된 날짜입니다.` }
-    if (st === 'mine') return { ok: false, reason: `${d}에 이미 진행 중인 내 신청이 있습니다.` }
+    if (st === 'booked') return { ok: false, reason: `${d}은(는) 남은 수량이 없습니다.` }
+    if (st === 'mine') return { ok: false, reason: `${d}에 이미 진행 중인 내 신청이 있습니다. (1인 1개)` }
     if (st === 'past') return { ok: false, reason: '지난 날짜는 선택할 수 없습니다.' }
   }
   return { ok: true }

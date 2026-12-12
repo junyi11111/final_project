@@ -336,9 +336,11 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 .box-dark:hover:not(:disabled) { background: #000; }
 .admin-actions { display: flex; align-items: center; gap: 14px; }
 .admin .cat-pills { margin-bottom: 24px; }
-.inv-form { display: grid; grid-template-columns: 1fr 1fr 2fr auto; gap: 20px; align-items: end; padding-bottom: 24px; border-bottom: 1px solid #1d1d1d; }
+.inv-form { display: grid; grid-template-columns: 1fr 1fr 2fr 70px auto; gap: 20px; align-items: end; padding-bottom: 24px; border-bottom: 1px solid #1d1d1d; }
 .inv-form input, .inv-edit input { border: 0; border-bottom: 1px solid #1d1d1d; border-radius: 0; padding: 8px 0; background: transparent; font-size: 14px; }
 .inv-edit { gap: 10px; }
+.inv-qty { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #777; }
+.inv-qty input { width: 100%; max-width: 90px; }
 .inv-row.inactive .thumb, .inv-row.inactive .mine-info { opacity: .45; }
 .profile-body { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 32px; }
 .avatar {
@@ -366,7 +368,8 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 .drp-grid button { width: 100%; aspect-ratio: 1; max-height: 34px; border: 0; border-radius: 0; padding: 0; background: none; font-size: 13px; color: #1d1d1d; }
 .drp-grid button:hover:not(:disabled) { outline: 1px solid #1d1d1d; }
 .drp-grid button.d-past { color: #c8c8c8; }
-.drp-grid button.d-booked { background: repeating-linear-gradient(135deg, #e4e4e4 0 4px, #f2f2f2 4px 8px); color: #9a9a9a; text-decoration: line-through; }
+/* 남은 수량이 없는 날: 흐리게(블러) + 빗금 */
+.drp-grid button.d-booked { background: repeating-linear-gradient(135deg, #e4e4e4 0 4px, #f2f2f2 4px 8px); color: #9a9a9a; filter: blur(0.6px); opacity: .7; }
 .drp-grid button.d-mine { background: #e9e9e9; color: #8a8a8a; }
 .drp-grid button:disabled { cursor: not-allowed; }
 .drp-grid button.sel { background: #e8e8e8; }

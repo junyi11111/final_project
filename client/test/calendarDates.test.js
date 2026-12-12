@@ -4,7 +4,7 @@ import { monthGrid, dayStatus, checkRange, nextSelection, addDays, daysBetween }
 
 const ctx = {
   today: '2026-12-14',
-  booked: [{ startDate: '2026-12-18', endDate: '2026-12-19' }],
+  booked: [{ startDate: '2026-12-18', endDate: '2026-12-19' }], // 남은 수량 없는 날
   mine: [{ startDate: '2026-12-24', endDate: '2026-12-24' }],
 }
 
