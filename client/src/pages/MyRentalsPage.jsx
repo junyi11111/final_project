@@ -3,7 +3,9 @@ import {
   collection, getDocs, query, where, doc, updateDoc, deleteDoc,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import { toUserMessage, fromSnapshot, newestFirst } from '../adapters/firebase'
+import { toUserMessage, fromSnapshot } from '../adapters/firebase'
+import { getSortStrategy, sortRentals, DEFAULT_SORT } from '../sort/rentalSort'
+import SortSelect from '../components/SortSelect'
 import { api } from '../api'
 import { notifications } from '../notify/NotificationCenter'
 
@@ -20,13 +22,15 @@ export default function MyRentalsPage({ user }) {
   const [busyId, setBusyId] = useState(null)
   const [memoDraft, setMemoDraft] = useState({})
   const [noteDraft, setNoteDraft] = useState({})
+  const [sortKey, setSortKey] = useState(DEFAULT_SORT)
+  const sorted = sortRentals(rentals, getSortStrategy(sortKey))
 
   async function load() {
     setLoading(true)
     setError('')
     try {
       const snap = await getDocs(query(collection(db, 'rentals'), where('userId', '==', user.uid)))
-      setRentals(snap.docs.map(fromSnapshot).sort(newestFirst))
+      setRentals(snap.docs.map(fromSnapshot))
       const favSnap = await getDocs(collection(db, 'users', user.uid, 'favorites'))
       setFavorites(favSnap.docs.map(fromSnapshot))
     } catch (err) {
@@ -99,8 +103,10 @@ export default function MyRentalsPage({ user }) {
       <h2>내 신청</h2>
       {error && <p className="error">{error}</p>}
       {rentals.length === 0 ? <p className="empty">아직 신청한 내역이 없습니다.</p> : (
+        <>
+        <SortSelect value={sortKey} onChange={setSortKey} />
         <div className="list">
-          {rentals.map((r) => (
+          {sorted.map((r) => (
             <article key={r.id} className="card">
               <div className="row">
                 <h3>{r.equipmentName}</h3>
@@ -124,6 +130,7 @@ export default function MyRentalsPage({ user }) {
             </article>
           ))}
         </div>
+        </>
       )}
 
       <h2>관심 장비</h2>
