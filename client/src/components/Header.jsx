@@ -5,10 +5,10 @@ export default function Header({ displayName, isAdmin, onLogout }) {
   return (
     <header className="site-header">
       <nav className="site-nav">
-        <NavLink to="/equipment">장비 목록</NavLink>
-        <NavLink to="/my">내 신청</NavLink>
-        <NavLink to="/profile">내 정보</NavLink>
-        {isAdmin && <NavLink to="/admin">관리자</NavLink>}
+        <NavLink to="/equipment" data-text="장비 목록">장비 목록</NavLink>
+        <NavLink to="/my" data-text="내 신청">내 신청</NavLink>
+        <NavLink to="/profile" data-text="내 정보">내 정보</NavLink>
+        {isAdmin && <NavLink to="/admin" data-text="관리자">관리자</NavLink>}
       </nav>
       <Link to="/" className="site-logo">Make rentals convenient</Link>
       <div className="site-user">
