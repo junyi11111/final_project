@@ -6,6 +6,8 @@ import { db } from '../firebase'
 import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { getSortStrategy, sortRentals, DEFAULT_SORT } from '../sort/rentalSort'
 import SortSelect from '../components/SortSelect'
+import EquipmentThumb from '../components/EquipmentThumb'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { notifications } from '../notify/NotificationCenter'
 
@@ -96,53 +98,78 @@ export default function MyRentalsPage({ user }) {
     }
   }
 
-  if (loading) return <p className="muted">불러오는 중…</p>
+  if (loading) return <p className="muted center-text">불러오는 중…</p>
+
+  const activeCount = rentals.filter((r) => ['REQUESTED', 'APPROVED', 'RENTED'].includes(r.status)).length
 
   return (
-    <section>
-      <h2>내 신청</h2>
-      {error && <p className="error">{error}</p>}
-      {rentals.length === 0 ? <p className="empty">아직 신청한 내역이 없습니다.</p> : (
-        <>
-        <SortSelect value={sortKey} onChange={setSortKey} />
-        <div className="list">
-          {sorted.map((r) => (
-            <article key={r.id} className="card">
-              <div className="row">
-                <h3>{r.equipmentName}</h3>
-                <span className={`badge ${r.status}`}>{STATUS_LABEL[r.status]}</span>
-              </div>
-              <p>{r.startDate} ~ {r.endDate} · {r.purpose}</p>
-              {r.status === 'REJECTED' && <p className="error small">거절 사유: {r.rejectReason}</p>}
-              {r.status === 'REQUESTED' ? (
-                <div className="row">
-                  <input placeholder="관리자에게 남길 메모" maxLength={200}
-                    value={memoDraft[r.id] ?? r.memo ?? ''}
-                    onChange={(e) => setMemoDraft({ ...memoDraft, [r.id]: e.target.value })} />
-                  <button className="ghost" disabled={busyId === r.id} onClick={() => saveMemo(r)}>메모 저장</button>
-                </div>
-              ) : r.memo ? <p className="muted small">메모: {r.memo}</p> : null}
-              {['REQUESTED', 'APPROVED'].includes(r.status) && (
-                <button className="danger" disabled={busyId === r.id} onClick={() => cancel(r)}>
-                  {busyId === r.id ? '처리 중…' : '신청 취소'}
-                </button>
-              )}
-            </article>
-          ))}
+    <section className="mine">
+      <header className="page-hero hero-title">
+        <p className="hero-kicker">Your Rental History</p>
+        <h2 className="hero-big page-hero-big">
+          <span className="hero-line2">My<span className="hero-bars" />Rentals</span>
+        </h2>
+        <p className="page-hero-sub">진행 중 {activeCount}건 · 전체 {rentals.length}건</p>
+      </header>
+
+      {error && <p className="error center-text">{error}</p>}
+
+      {rentals.length === 0 ? (
+        <div className="mine-empty">
+          <p>아직 신청한 내역이 없습니다.</p>
+          <Link className="rent-now" to="/equipment">Rental Now</Link>
         </div>
+      ) : (
+        <>
+          <div className="mine-toolbar"><SortSelect value={sortKey} onChange={setSortKey} /></div>
+          <ul className="mine-list">
+            {sorted.map((r) => (
+              <li key={r.id} className="mine-row">
+                <EquipmentThumb equipmentId={r.equipmentId} name={r.equipmentName} />
+                <div className="mine-info">
+                  <h3 className="mine-name">{r.equipmentName}</h3>
+                  <p className="mine-period">{r.startDate} — {r.endDate}</p>
+                  <p className="mine-purpose">{r.purpose}</p>
+                  {r.status === 'REJECTED' && <p className="error small">거절 사유: {r.rejectReason}</p>}
+                  {r.status === 'REQUESTED' ? (
+                    <div className="mine-memo">
+                      <input placeholder="관리자에게 남길 메모" maxLength={200}
+                        value={memoDraft[r.id] ?? r.memo ?? ''}
+                        onChange={(e) => setMemoDraft({ ...memoDraft, [r.id]: e.target.value })} />
+                      <button className="text-btn" disabled={busyId === r.id} onClick={() => saveMemo(r)}>메모 저장</button>
+                    </div>
+                  ) : r.memo ? <p className="muted small">메모: {r.memo}</p> : null}
+                </div>
+                <div className="mine-side">
+                  <span className={`status-pill ${r.status}`}>{STATUS_LABEL[r.status]}</span>
+                  {['REQUESTED', 'APPROVED'].includes(r.status) && (
+                    <button className="text-btn danger-text" disabled={busyId === r.id} onClick={() => cancel(r)}>
+                      {busyId === r.id ? '처리 중…' : '신청 취소'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         </>
       )}
 
-      <h2>관심 장비</h2>
-      {favorites.length === 0 ? <p className="empty">장비 목록에서 ☆를 눌러 관심 장비를 추가하세요.</p> : (
-        <div className="list">
+      <header className="sub-head">
+        <h2>Favorites</h2>
+        <p>관심 장비</p>
+      </header>
+      {favorites.length === 0 ? <p className="mine-empty-small">장비 목록에서 ☆를 눌러 관심 장비를 추가하세요.</p> : (
+        <div className="fav-grid">
           {favorites.map((f) => (
-            <article key={f.id} className="card row">
-              <strong>{f.equipmentName}</strong>
+            <article key={f.id} className="fav">
+              <EquipmentThumb equipmentId={f.id} name={f.equipmentName} className="fav-thumb" />
+              <h3 className="mine-name">{f.equipmentName}</h3>
               <input placeholder="메모" maxLength={100} value={noteDraft[f.id] ?? f.note ?? ''}
                 onChange={(e) => setNoteDraft({ ...noteDraft, [f.id]: e.target.value })} />
-              <button className="ghost" onClick={() => saveNote(f)}>저장</button>
-              <button className="danger" onClick={() => removeFavorite(f)}>삭제</button>
+              <div className="fav-actions">
+                <button className="text-btn" onClick={() => saveNote(f)}>저장</button>
+                <button className="text-btn danger-text" onClick={() => removeFavorite(f)}>삭제</button>
+              </div>
             </article>
           ))}
         </div>

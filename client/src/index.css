@@ -232,7 +232,7 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
 /* ---------- 장비 목록 (메인 화면과 같은 톤) ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .center-text { text-align: center; }
-body:has(.catalog-page), .layout:has(.catalog-page), main:has(.catalog-page) { background: #fff; }
+body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.catalog-page, .mine) { background: #fff; }
 .catalog-page { max-width: 1320px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 64px; }
 .cat-pills { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 40px; }
 .cat-pills button {
@@ -267,3 +267,51 @@ body:has(.catalog-page), .layout:has(.catalog-page), main:has(.catalog-page) { b
   .item-name { font-size: 20px; }
   .cat-pills button { font-size: 15px; padding: 7px 14px; }
 }
+
+/* ---------- 내 신청 (메인 표지 톤) ---------- */
+.mine { max-width: 1080px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 80px; }
+.page-hero { display: flex; flex-direction: column; align-items: center; padding: clamp(24px, 5vw, 56px) 0 clamp(28px, 4vw, 48px); --big: clamp(48px, 9vw, 120px); }
+.page-hero-big { flex-direction: row; }
+.page-hero-big .hero-bars { margin: 0 0.12em 0.17em 0.12em; width: 1.2em; }
+.page-hero-sub { margin: 18px 0 0; font-size: 14px; color: #333; letter-spacing: .02em; }
+.mine-toolbar { display: flex; justify-content: flex-end; border-bottom: 1px solid #1d1d1d; padding-bottom: 10px; }
+.mine-toolbar .sort-select { margin: 0; }
+.mine-toolbar select { border: 0; border-bottom: 1px solid #1d1d1d; border-radius: 0; background: transparent; padding: 4px 2px; }
+.mine-list { list-style: none; margin: 0; padding: 0; }
+.mine-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 28px; align-items: center; padding: 26px 0; border-bottom: 1px solid #1d1d1d; }
+.thumb { width: 120px; aspect-ratio: 1; display: grid; place-items: center; position: relative; }
+.thumb img { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: contain; }
+.thumb span { font-family: var(--serif); font-size: 44px; color: #c8c8c8; }
+.mine-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mine-name { font-family: 'Cormorant Garamond', var(--serif); font-weight: 500; font-size: 26px; line-height: 1.15; margin: 0; color: #1d1d1d; }
+.mine-period { margin: 0; font-family: var(--serif); font-size: 15px; letter-spacing: .02em; }
+.mine-purpose { margin: 0; font-size: 14px; color: #444; }
+.mine-memo { display: flex; gap: 12px; align-items: flex-end; margin-top: 8px; max-width: 440px; }
+.mine-memo input, .fav input { flex: 1; border: 0; border-bottom: 1px solid #1d1d1d; border-radius: 0; padding: 6px 0; background: transparent; font-size: 14px; }
+.mine-side { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.status-pill { font-size: 13px; padding: 6px 14px; border-radius: 999px; border: 1px solid #1d1d1d; white-space: nowrap; color: #1d1d1d; }
+.status-pill.APPROVED, .status-pill.RENTED { background: #1d1d1d; color: #fff; }
+.status-pill.RETURNED { border-color: #bbb; color: #777; }
+.status-pill.CANCELLED, .status-pill.REJECTED { border-color: #bbb; color: #999; text-decoration: line-through; }
+.text-btn { border: 0; background: none; padding: 0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; color: #1d1d1d; cursor: pointer; }
+.text-btn.danger-text { color: var(--danger); }
+.mine-empty { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 48px 0; border-top: 1px solid #1d1d1d; border-bottom: 1px solid #1d1d1d; }
+.mine-empty p { margin: 0; font-size: 15px; }
+.mine-empty-small { text-align: center; color: var(--muted); font-size: 14px; }
+.sub-head { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 80px 0 32px; }
+.sub-head h2 { font-family: var(--serif); font-weight: 700; font-size: 40px; letter-spacing: -0.03em; margin: 0; }
+.sub-head p { margin: 0; font-size: 14px; color: #555; }
+.fav-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 28px; }
+.fav { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.fav-thumb { width: 100%; max-width: 180px; }
+.fav input { width: 100%; text-align: center; }
+.fav-actions { display: flex; gap: 16px; }
+@media (max-width: 680px) {
+  .mine-row { grid-template-columns: 80px minmax(0, 1fr); gap: 16px; }
+  .thumb { width: 80px; }
+  .mine-side { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; }
+  .mine-name { font-size: 22px; }
+  .fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sub-head h2 { font-size: 32px; }
+}
+.mine-toolbar .sort-select { flex: none; flex-direction: row; align-items: center; gap: 10px; font-size: 13px; }
