@@ -2,7 +2,9 @@
 // 사용법 (client 폴더에서):
 //   BASE_URL=http://127.0.0.1:3000 DEMO_PASSWORD=... node --env-file=.env.local scripts/smoke-test.mjs
 // 필요한 계정: admin@rental.test(관리자, set-role로 지정), user1@rental.test, user2@rental.test
-// 계정이 없으면 user1/user2는 자동 가입한다. 테스트 데이터는 실제 DB에 남는다(시연 이력으로 사용).
+// 계정이 없으면 user1/user2는 자동 가입한다.
+// 만드는 신청의 목적에는 '[smoke]'가 붙는다. 실행 후 server 폴더에서 npm run cleanup-smoke 로 지운다
+// (Rules상 클라이언트는 신청을 삭제할 수 없으므로 Admin SDK 스크립트로 정리).
 import { initializeApp, deleteApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth'
 import {
@@ -81,7 +83,7 @@ check('목적 누락 → 400', r.status === 400, JSON.stringify(r.body))
 
 console.log('[2] 신청과 중복 요청')
 const id1 = rid()
-const req1 = { requestId: id1, equipmentId: EQ, startDate: day(base), endDate: day(base + 2), purpose: '스모크 테스트 촬영' }
+const req1 = { requestId: id1, equipmentId: EQ, startDate: day(base), endDate: day(base + 2), purpose: '[smoke] 스모크 테스트' }
 const [a, b] = await Promise.all([u1.api('POST', '/api/rentals', req1), u1.api('POST', '/api/rentals', req1)])
 check('같은 요청 동시 2회 → 한 건만 생성(201 + 200 duplicate)',
   [a.status, b.status].sort().join() === '200,201', `${a.status} ${b.status}`)
@@ -109,7 +111,7 @@ check('신청 상태 본인 메모 수정 → 허용', (await getDoc(doc(u1.db, 
 
 console.log('[5] 승인과 기간 겹침')
 const id2 = rid()
-r = await u2.api('POST', '/api/rentals', { requestId: id2, equipmentId: EQ, startDate: day(base + 2), endDate: day(base + 3), purpose: '겹치는 신청' })
+r = await u2.api('POST', '/api/rentals', { requestId: id2, equipmentId: EQ, startDate: day(base + 2), endDate: day(base + 3), purpose: '[smoke] 겹치는 신청' })
 check('다른 사용자의 겹치는 신청 접수 → 201', r.status === 201, JSON.stringify(r.body))
 const eqBefore = (await getDoc(doc(admin.db, 'equipment', EQ))).data()
 r = await admin.api('POST', `/api/rentals/${id1}/approve`)
