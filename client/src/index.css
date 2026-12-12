@@ -228,3 +228,42 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
   .login-hero.hero-title { --big: clamp(48px, 16vw, 140px); }
   .login-top .site-logo { font-size: 26px; }
 }
+
+/* ---------- 장비 목록 (메인 화면과 같은 톤) ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.center-text { text-align: center; }
+body:has(.catalog-page), .layout:has(.catalog-page), main:has(.catalog-page) { background: #fff; }
+.catalog-page { max-width: 1320px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 64px; }
+.cat-pills { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 40px; }
+.cat-pills button {
+  border: 0; background: none; border-radius: 999px; padding: 8px 18px; font-size: 17px; color: #1d1d1d;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+.cat-pills button.on { background: #1d1d1d; color: #fff; }
+.catalog { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 56px 32px; }
+.item { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.item-photo { position: relative; width: 100%; aspect-ratio: 1; display: grid; place-items: center; margin-bottom: 18px; }
+.item-photo img { position: absolute; top: 9%; left: 11%; width: 78%; height: 82%; object-fit: contain; transition: transform .25s ease; }
+.item:hover .item-photo img { transform: scale(1.04); }
+.item-placeholder { font-family: var(--serif); font-size: 72px; color: #c8c8c8; }
+.item-photo .star { position: absolute; top: 4px; right: 4px; border: 0; background: none; font-size: 20px; padding: 4px; color: #1d1d1d; }
+.item-name { font-family: 'Cormorant Garamond', var(--serif); font-weight: 500; font-size: 24px; line-height: 1.2; margin: 0; color: #1d1d1d; }
+.item-meta { margin: 0; font-size: 14px; color: #333; }
+.item-desc { margin: 0; font-size: 13px; color: var(--muted); }
+.item-rent {
+  margin-top: 10px; border: 0; border-radius: 0; background: #1d1d1d; color: #fff; height: 40px; padding: 0 1.8em;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px;
+}
+.item-rent:hover { background: #000; }
+.item-form { width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; margin-top: 10px; font-size: 13px; }
+.item-form label { display: flex; flex-direction: column; gap: 4px; }
+.item-form input { border-radius: 0; border: 0; border-bottom: 1px solid #1d1d1d; padding: 6px 0; background: transparent; }
+.item-actions { display: flex; gap: 8px; }
+.item-actions button { flex: 1; border-radius: 0; height: 38px; }
+.item-actions .primary { background: #1d1d1d; border-color: #1d1d1d; color: #fff; }
+@media (max-width: 1024px) { .catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 680px) {
+  .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 16px; }
+  .item-name { font-size: 20px; }
+  .cat-pills button { font-size: 15px; padding: 7px 14px; }
+}
