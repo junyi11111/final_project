@@ -168,10 +168,26 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
   font-size: clamp(22px, 2.9vw, 36px); letter-spacing: -0.01em; margin: 0; margin-right: auto;
 }
 .footer-links { display: flex; gap: 1rem; flex-wrap: wrap; }
-.footer-links span, .footer-host {
+.footer-links span, .footer-links a, .footer-host {
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 15px; margin: 0;
 }
 .footer-host { color: #9a9a9a; margin-left: 1rem; }
+.footer-links a { color: #1d1d1d; text-decoration: none; }
+.footer-links a:hover { text-decoration: underline; }
+
+/* 이용 안내·대여 규정 */
+.guide-page { max-width: 760px; margin: 0 auto; }
+.guide-page > .muted { margin-bottom: 1.4rem; }
+.guide-item { border-top: 1px solid var(--line); }
+.guide-item:last-of-type { border-bottom: 1px solid var(--line); }
+.guide-item summary {
+  cursor: pointer; list-style: none; padding: 1rem .2rem; font-weight: 600; font-size: 1.05rem;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.guide-item summary::-webkit-details-marker { display: none; }
+.guide-item summary::after { content: '+'; font-weight: 400; font-size: 1.4rem; line-height: 1; }
+.guide-item[open] summary::after { content: '−'; }
+.guide-item ul { margin: 0 0 1.1rem; padding-left: 1.2rem; line-height: 1.75; color: #333; }
 .footer-info {
   text-align: center; font-size: 12px; color: #444; line-height: 1.6;
   padding: 28px 16px 40px;

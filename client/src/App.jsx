@@ -11,6 +11,7 @@ import EquipmentPage from './pages/EquipmentPage'
 import MyRentalsPage from './pages/MyRentalsPage'
 import ProfilePage from './pages/ProfilePage'
 import AdminPage from './pages/AdminPage'
+import GuidePage from './pages/GuidePage'
 import Toaster from './components/Toaster'
 
 export default function App() {
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="/equipment" element={<EquipmentPage user={user} />} />
           <Route path="/my" element={<MyRentalsPage user={user} />} />
           <Route path="/profile" element={<ProfilePage key={profile?.displayName ?? ''} user={user} profile={profile} />} />
+          <Route path="/guide" element={<GuidePage />} />
           <Route path="/admin" element={isAdmin ? <AdminPage /> : <Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

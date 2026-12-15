@@ -1,11 +1,13 @@
-// 하단 푸터 (아이웹 템플릿 배치 참고). 약관 페이지는 아직 없어 링크 대신 텍스트로 둔다.
+// 하단 푸터 (아이웹 템플릿 배치 참고). Customer Care는 이용 안내·대여 규정 페이지로 연결한다.
+import { Link } from 'react-router-dom'
+
 export default function Footer() {
   return (
     <footer className="site-footer">
       <div className="footer-top">
         <p className="footer-copy">© Make rentals convenient All rights reserved.</p>
         <nav className="footer-links" aria-label="고객 안내">
-          <span>Customer Care</span>
+          <Link to="/guide">Customer Care</Link>
           <span>Privacy Policy</span>
           <span>Terms of Use</span>
         </nav>
