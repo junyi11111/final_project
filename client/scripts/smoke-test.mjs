@@ -8,7 +8,7 @@
 import { initializeApp, deleteApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth'
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, getDocs,
+  getFirestore, doc, getDoc, updateDoc, serverTimestamp, collection, getDocs, writeBatch,
 } from 'firebase/firestore'
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000'
@@ -39,7 +39,12 @@ async function session(email, name) {
   }
   const ref = doc(db, 'users', auth.currentUser.uid)
   if (!(await getDoc(ref)).exists()) {
-    await setDoc(ref, { email, displayName: name, role: 'user', createdAt: serverTimestamp() })
+    // 회원가입과 같은 방식: 프로필 + 학번 점유 문서를 한 번에 쓴다 (학번은 2099로 시작하는 임의 값)
+    const studentId = `2099${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`
+    const batch = writeBatch(db)
+    batch.set(ref, { email, displayName: name, studentId, role: 'user', createdAt: serverTimestamp() })
+    batch.set(doc(db, 'studentIds', studentId), { uid: auth.currentUser.uid })
+    await batch.commit()
   }
   const api = async (method, path, body) => {
     const token = await auth.currentUser.getIdToken()

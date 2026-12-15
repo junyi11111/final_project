@@ -14,6 +14,7 @@ import AdminPage from './pages/AdminPage'
 import GuidePage from './pages/GuidePage'
 import PrivacyPage from './pages/PrivacyPage'
 import TermsPage from './pages/TermsPage'
+import QnaPage from './pages/QnaPage'
 import Toaster from './components/Toaster'
 
 export default function App() {
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/equipment" element={<EquipmentPage user={user} />} />
           <Route path="/my" element={<MyRentalsPage user={user} />} />
           <Route path="/profile" element={<ProfilePage key={profile?.displayName ?? ''} user={user} profile={profile} />} />
+          <Route path="/qna" element={<QnaPage isAdmin={isAdmin} />} />
           <Route path="/guide" element={<GuidePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />

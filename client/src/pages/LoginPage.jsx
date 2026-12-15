@@ -5,16 +5,32 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
 } from 'firebase/auth'
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from '../firebase'
 import { toUserMessage } from '../adapters/firebase'
 
+// 학번: 숫자 8~10자리. 같은 학번으로 두 번 가입할 수 없다 (서버 확인 + Firestore Rules)
+const STUDENT_ID = /^\d{8,10}$/
+const SIGNUP_ERROR_KEY = 'signupError'
+
+async function studentIdAvailable(sid) {
+  const res = await fetch(`/api/student-ids/${sid}/available`)
+  if (!res.ok) throw new Error('학번을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+  return (await res.json()).available
+}
+
 export default function LoginPage() {
   const [mode, setMode] = useState('login')
+  const [studentId, setStudentId] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
-  const [error, setError] = useState('')
+  // 가입 도중 실패하면 계정을 지우고 로그인 화면이 다시 그려지므로, 오류 문구를 잠시 저장해 두었다가 보여 준다
+  const [error, setError] = useState(() => {
+    const saved = sessionStorage.getItem(SIGNUP_ERROR_KEY) || ''
+    sessionStorage.removeItem(SIGNUP_ERROR_KEY)
+    return saved
+  })
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
@@ -25,6 +41,7 @@ export default function LoginPage() {
     if (mode === 'signup') {
       if (!displayName.trim()) return setError('이름을 입력해 주세요.')
       if (displayName.trim().length > 30) return setError('이름은 30자 이내로 입력해 주세요.')
+      if (!STUDENT_ID.test(studentId)) return setError('학번은 숫자 8~10자리로 입력해 주세요.')
       if (password.length < 6) return setError('비밀번호는 6자 이상이어야 합니다.')
     }
     setLoading(true)
@@ -32,14 +49,32 @@ export default function LoginPage() {
       if (mode === 'login') {
         await signInWithEmailAndPassword(auth, email.trim(), password)
       } else {
+        if (!(await studentIdAvailable(studentId))) {
+          setLoading(false)
+          return setError('이미 가입된 학번입니다. 학번을 다시 확인해 주세요.')
+        }
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password)
-        await updateProfile(cred.user, { displayName: displayName.trim() })
-        await setDoc(doc(db, 'users', cred.user.uid), {
-          email: cred.user.email,
-          displayName: displayName.trim(),
-          role: 'user',
-          createdAt: serverTimestamp(),
-        })
+        try {
+          await updateProfile(cred.user, { displayName: displayName.trim() })
+          // 프로필과 학번 점유 문서를 한 번에 쓴다. 학번이 그 사이 쓰였다면 Rules가 거절한다
+          const batch = writeBatch(db)
+          batch.set(doc(db, 'users', cred.user.uid), {
+            email: cred.user.email,
+            displayName: displayName.trim(),
+            studentId,
+            role: 'user',
+            createdAt: serverTimestamp(),
+          })
+          batch.set(doc(db, 'studentIds', studentId), { uid: cred.user.uid })
+          await batch.commit()
+        } catch (err) {
+          // 프로필을 못 만들었으면 방금 만든 계정도 지워서, 같은 이메일로 다시 가입할 수 있게 한다
+          sessionStorage.setItem(SIGNUP_ERROR_KEY, toUserMessage(err, '가입하지 못했습니다.', {
+            'permission-denied': '이미 가입된 학번이거나 입력값이 올바르지 않습니다.',
+          }))
+          await cred.user.delete().catch(() => {})
+          throw err
+        }
       }
       navigate('/', { replace: true })
     } catch (err) {
@@ -74,9 +109,15 @@ export default function LoginPage() {
               onClick={() => { setMode('signup'); setError('') }}>회원가입</button>
           </div>
           {mode === 'signup' && (
-            <label className="login-field">이름
-              <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={30} />
-            </label>
+            <>
+              <label className="login-field">이름
+                <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={30} />
+              </label>
+              <label className="login-field">학번
+                <input value={studentId} inputMode="numeric" maxLength={10} placeholder="예: 2026112345"
+                  onChange={(e) => setStudentId(e.target.value.replace(/\D/g, ''))} />
+              </label>
+            </>
           )}
           <label className="login-field">이메일
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />

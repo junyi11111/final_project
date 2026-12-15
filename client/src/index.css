@@ -200,6 +200,8 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
 .footer-policy strong { color: #1d1d1d; }
 .footer-policy a { color: inherit; text-decoration: none; }
 .footer-policy a:hover { text-decoration: underline; }
+.footer-info a { color: inherit; }
+.footer-year { margin-top: 6px !important; color: #888; }
 @media (max-width: 860px) {
   .footer-top { flex-direction: column; align-items: flex-start; }
   .footer-host { margin-left: 0; }
@@ -419,4 +421,41 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 /* 좁은 화면: 이름 상자는 숨기고 동그란 사진(누르면 내 정보)만 */
 @media (max-width: 560px) {
   .site-user .user-name { display: none; }
+}
+
+/* 헤더 Q & A 링크 */
+.qna-link { font-size: 14px; color: #1d1d1d; text-decoration: none; margin-right: 6px; white-space: nowrap; }
+.qna-link.active { font-weight: 700; }
+.site-nav .qna-nav { display: none; }
+@media (max-width: 560px) {
+  .site-user .qna-link { display: none; }   /* 좁은 화면: 로고 옆이 좁아서 위쪽 메뉴 줄로 옮긴다 */
+  .site-nav .qna-nav { display: inline-block; }
+}
+
+/* Q&A 게시판 */
+.qna-page { max-width: 860px; margin: 0 auto; }
+.qna-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.qna-form { display: flex; flex-direction: column; gap: .8rem; padding: 1.2rem; border: 1px solid var(--line); margin-bottom: 1.4rem; background: #fff; }
+.qna-form textarea, .qna-answer-form textarea { width: 100%; font: inherit; padding: .6rem; border: 1px solid #ccc; resize: vertical; box-sizing: border-box; }
+.qna-secret { display: flex; align-items: center; gap: .5rem; font-size: 14px; }
+.qna-list { list-style: none; margin: 0; padding: 0; border-top: 2px solid #1d1d1d; }
+.qna-item { border-bottom: 1px solid var(--line); }
+.qna-head {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center;
+  padding: 1rem .3rem; background: none; border: 0; text-align: left; font: inherit; cursor: pointer; color: inherit;
+}
+.qna-head:disabled { cursor: default; }
+.qna-item.locked .qna-title { color: #999; }
+.qna-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qna-meta { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.qna-badge { font-size: 12px; padding: 3px 8px; border: 1px solid #bbb; color: #777; white-space: nowrap; }
+.qna-badge.done { border-color: #1d1d1d; background: #1d1d1d; color: #fff; }
+.qna-body { padding: 0 .3rem 1.2rem; display: flex; flex-direction: column; gap: .9rem; align-items: flex-start; }
+.qna-content { margin: 0; white-space: pre-wrap; line-height: 1.7; }
+.qna-answer { width: 100%; box-sizing: border-box; background: #f3f3f1; padding: .9rem 1rem; border-left: 3px solid #1d1d1d; }
+.qna-answer-label { margin: 0 0 .4rem; font-size: 13px; font-weight: 700; }
+.qna-answer-form { width: 100%; display: flex; flex-direction: column; gap: .5rem; align-items: flex-end; }
+@media (max-width: 560px) {
+  .qna-head { grid-template-columns: auto 1fr; }
+  .qna-meta { grid-column: 1 / -1; }
 }

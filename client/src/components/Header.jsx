@@ -10,9 +10,11 @@ export default function Header({ displayName, photoURL, isAdmin, onLogout }) {
         <NavLink to="/my" data-text="내 신청">내 신청</NavLink>
         <NavLink to="/profile" data-text="내 정보">내 정보</NavLink>
         {isAdmin && <NavLink to="/admin" data-text="관리자">관리자</NavLink>}
+        <NavLink to="/qna" className="qna-nav" data-text="Q&A">Q&amp;A</NavLink>
       </nav>
       <Link to="/" className="site-logo">Make rentals convenient</Link>
       <div className="site-user">
+        <NavLink to="/qna" className="qna-link" data-text="Q & A">Q &amp; A</NavLink>
         <Link to="/profile" className="header-avatar" aria-label="내 정보"><Avatar src={photoURL} size={34} /></Link>
         <Link to="/profile" className="box-btn user-name">{displayName}{isAdmin && ' · 관리자'}</Link>
         <button className="box-btn" onClick={onLogout}>로그아웃</button>

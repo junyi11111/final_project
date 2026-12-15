@@ -54,6 +54,10 @@ class FirestoreRepository {
     this.#requireTx().update(this.col.doc(id), toStored(patch));
   }
 
+  remove(id) {
+    this.#requireTx().delete(this.col.doc(id));
+  }
+
   #requireTx() {
     if (!this.tx) throw new Error('쓰기는 UnitOfWork.run() 안에서만 할 수 있습니다.');
     return this.tx;
@@ -74,6 +78,10 @@ export class FirestoreUserRepository extends FirestoreRepository {
   constructor(db, tx) { super(db, 'users', tx); }
 }
 
+export class FirestoreQuestionRepository extends FirestoreRepository {
+  constructor(db, tx) { super(db, 'questions', tx); }
+}
+
 // 하나의 Firestore 트랜잭션 안에서 여러 저장소를 함께 사용한다.
 // work가 예외를 던지면 트랜잭션 전체가 취소되어 어떤 쓰기도 반영되지 않는다.
 export class FirestoreUnitOfWork {
@@ -84,6 +92,7 @@ export class FirestoreUnitOfWork {
       rentals: new FirestoreRentalRepository(this.db, tx),
       equipment: new FirestoreEquipmentRepository(this.db, tx),
       users: new FirestoreUserRepository(this.db, tx),
+      questions: new FirestoreQuestionRepository(this.db, tx),
     }));
   }
 
@@ -93,6 +102,7 @@ export class FirestoreUnitOfWork {
       rentals: new FirestoreRentalRepository(this.db),
       equipment: new FirestoreEquipmentRepository(this.db),
       users: new FirestoreUserRepository(this.db),
+      questions: new FirestoreQuestionRepository(this.db),
     };
   }
 }

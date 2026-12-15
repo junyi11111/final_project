@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { collection, getDocs } from 'firebase/firestore'
+import { collection, getDocs, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase'
 import { toUserMessage, fromSnapshot } from '../adapters/firebase'
 import { getSortStrategy, sortRentals, DEFAULT_SORT } from '../sort/rentalSort'
@@ -9,6 +9,7 @@ import { api } from '../api'
 import { remainingOf, totalOf } from '../equipment/stock'
 import { resizeImage, ACCEPT } from '../images/resizeImage'
 import { notifications } from '../notify/NotificationCenter'
+import { personLabel } from '../users/personLabel'
 
 const STATUS_LABEL = {
   REQUESTED: '신청', APPROVED: '승인', RENTED: '대여 중',
@@ -43,6 +44,13 @@ export default function AdminPage() {
 
   useEffect(() => { load() }, [])
 
+  // 사용자 이름·학번은 실시간 구독: 신청 후(대여 중이어도) 이름을 바꾸면 바로 반영된다
+  const [users, setUsers] = useState({})
+  useEffect(() => onSnapshot(collection(db, 'users'),
+    (snap) => setUsers(Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]))),
+    () => {}), [])
+  const whoOf = (r) => personLabel(users[r.userId], r.userName)
+
   // 서버 호출 공통 처리: 진행 표시 → api 호출 → 목록 새로고침 → 오류 표시
   async function run(key, task) {
     setBusy(key)
@@ -70,7 +78,7 @@ export default function AdminPage() {
       task = () => byAction[action](rental.id)
     }
     const ok = await run(rental.id, task)
-    if (ok) notifications.success(`'${rental.equipmentName}' (${rental.userName}) 처리 완료`)
+    if (ok) notifications.success(`'${rental.equipmentName}' (${whoOf(rental)}) 처리 완료`)
   }
 
   async function addEquipment(e) {
@@ -153,7 +161,7 @@ export default function AdminPage() {
               <div className="mine-info">
                 <h3 className="mine-name">{r.equipmentName}</h3>
                 <p className="mine-period">{r.startDate} — {r.endDate}</p>
-                <p className="mine-purpose"><strong>{r.userName}</strong> · {r.purpose}</p>
+                <p className="mine-purpose"><strong>{whoOf(r)}</strong> · {r.purpose}</p>
                 {r.memo && <p className="muted small">메모: {r.memo}</p>}
                 {r.status === 'REJECTED' && r.rejectReason && <p className="muted small">거절 사유: {r.rejectReason}</p>}
               </div>
