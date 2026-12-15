@@ -12,6 +12,8 @@ import MyRentalsPage from './pages/MyRentalsPage'
 import ProfilePage from './pages/ProfilePage'
 import AdminPage from './pages/AdminPage'
 import GuidePage from './pages/GuidePage'
+import PrivacyPage from './pages/PrivacyPage'
+import TermsPage from './pages/TermsPage'
 import Toaster from './components/Toaster'
 
 export default function App() {
@@ -21,6 +23,9 @@ export default function App() {
   const location = useLocation()
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), [])
+
+  // 페이지를 옮기면 맨 위부터 보이게 한다 (푸터 링크를 누르면 아래에 머무르는 문제)
+  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
 
   // 프로필(역할 포함)을 실시간으로 구독한다. 가입 직후 문서가 생성되면 바로 반영된다.
   useEffect(() => {
@@ -62,6 +67,8 @@ export default function App() {
           <Route path="/my" element={<MyRentalsPage user={user} />} />
           <Route path="/profile" element={<ProfilePage key={profile?.displayName ?? ''} user={user} profile={profile} />} />
           <Route path="/guide" element={<GuidePage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="/admin" element={isAdmin ? <AdminPage /> : <Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

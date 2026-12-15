@@ -1,3 +1,5 @@
+import PolicyDoc from '../components/PolicyDoc'
+
 // 이용 안내·대여 규정 (푸터의 Customer Care에서 연결)
 // 신청·취소 규칙은 서버가 실제로 검사하는 내용과 같아야 한다 (server/src/domain).
 const SECTIONS = [
@@ -53,17 +55,10 @@ const SECTIONS = [
 
 export default function GuidePage() {
   return (
-    <section className="guide-page">
-      <h1>이용 안내 · 대여 규정</h1>
-      <p className="muted">장비를 빌리기 전에 아래 내용을 꼭 확인해 주세요. 항목을 누르면 내용이 펼쳐집니다.</p>
-      {SECTIONS.map((s, i) => (
-        <details key={s.title} className="guide-item" open={i === 0}>
-          <summary>{s.title}</summary>
-          <ul>
-            {s.items.map((t) => <li key={t}>{t}</li>)}
-          </ul>
-        </details>
-      ))}
-    </section>
+    <PolicyDoc
+      title="이용 안내 · 대여 규정"
+      intro="장비를 빌리기 전에 아래 내용을 꼭 확인해 주세요. 항목을 누르면 내용이 펼쳐집니다."
+      sections={SECTIONS}
+    />
   )
 }
