@@ -37,12 +37,12 @@ app.post('/api/rentals/:id/cancel', authenticate, ...)   // requireAdmin 없음
 classDiagram
   class RentalStateFactory {
     -registry: Map
-    +register(...StateClasses)
+    +register(StateClasses)
     +create(code) RentalState
     +codes()
   }
   class RentalCommandFactory {
-    -ACTIONS 표
+    -ACTIONS
     +supports(action)
     +isAdminOnly(action)
     +create(action, id, body) Command
@@ -53,8 +53,9 @@ classDiagram
   RentalCommandFactory --> CancelRentalCommand
   RentalCommandFactory --> PickupRentalCommand
   RentalCommandFactory --> ReturnRentalCommand
-  app_js --> RentalCommandFactory : POST /api/rentals/:id/:action
-  명령들 --> RentalStateFactory : stateOf(code)
+  app_js --> RentalCommandFactory : POST /api/rentals/id/action
+  class Commands["명령들"]
+  Commands --> RentalStateFactory : stateOf(code)
 ```
 
 | 동작 | 관리자 전용 | 추가 확인 | 만드는 명령 |

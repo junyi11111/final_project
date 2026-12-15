@@ -29,9 +29,9 @@ snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.createdAt.toM
 ## 3. 구조
 ```mermaid
 classDiagram
-  class 화면 {
+  class Screen["화면 컴포넌트"] {
     setError(문자열)
-    목록: { id, createdAt: Date, ... }
+    목록 id, createdAt Date
   }
   class FirebaseAdapter {
     <<Adapter>>
@@ -39,11 +39,21 @@ classDiagram
     +fromSnapshot(snap) object
     +newestFirst(a, b)
   }
-  class FirebaseAuthError { code: 'auth/...' }
-  class FirestoreError { code: 'permission-denied' }
-  class ApiError { name: 'ApiError', message }
-  class DocumentSnapshot { id, data(): Timestamp 포함 }
-  화면 --> FirebaseAdapter : 원하는 형식(Target)
+  class FirebaseAuthError {
+    code auth/...
+  }
+  class FirestoreError {
+    code permission-denied
+  }
+  class ApiError {
+    name ApiError
+    message
+  }
+  class DocumentSnapshot {
+    id
+    data() Timestamp 포함
+  }
+  Screen --> FirebaseAdapter : 원하는 형식(Target)
   FirebaseAdapter ..> FirebaseAuthError : 변환(Adaptee)
   FirebaseAdapter ..> FirestoreError
   FirebaseAdapter ..> ApiError
