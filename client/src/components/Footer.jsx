@@ -5,7 +5,7 @@ export default function Footer() {
   return (
     <footer className="site-footer">
       <div className="footer-top">
-        <p className="footer-copy">© Make rentals convenient All rights reserved.</p>
+        <p className="footer-copy">© 2026 Make rentals convenient All rights reserved.</p>
         <nav className="footer-links" aria-label="고객 안내">
           <Link to="/guide">Customer Care</Link>
           <Link to="/privacy">Privacy Policy</Link>
@@ -16,9 +16,9 @@ export default function Footer() {
       <div className="footer-info">
         <p className="footer-name">Item Rental</p>
         <p>동아리·학과 장비를 간편하게 신청하고 반납하는 대여 서비스입니다.</p>
-        <p>Hosted on JCloud</p>
         <p className="footer-policy"><Link to="/terms">이용약관</Link><Link to="/privacy"><strong>개인정보처리방침</strong></Link></p>
-        <p>호스팅 제공자: JCloud</p>
+        <p>문의: <a href="mailto:qkrwnsdl930309@jbnu.ac.kr">qkrwnsdl930309@jbnu.ac.kr</a></p>
+        <p className="footer-year">© 2026 Make rentals convenient. All rights reserved.</p>
       </div>
     </footer>
   )

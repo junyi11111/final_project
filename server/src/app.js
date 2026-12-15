@@ -11,6 +11,7 @@ import { RentalCommandFactory } from './commands/RentalCommandFactory.js';
 import { getEquipmentSchedule } from './queries/equipmentSchedule.js';
 import { CreateEquipmentCommand, UpdateEquipmentCommand } from './commands/equipmentCommands.js';
 import { parseImageDataUrl } from './domain/image.js';
+import { readQuestionInput, readAnswerInput, questionView, STUDENT_ID } from './domain/question.js';
 
 /**
  * @param {object} deps
@@ -183,6 +184,60 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
     });
     await imageStore?.remove(previous);
     res.json({ photoURL: null });
+  }));
+
+  // ---------- 학번 중복 확인 (회원가입 전, 로그인 없이) ----------
+  // 가입 시 실제 중복 방지는 Firestore Rules(studentIds 문서)가 한다. 이 API는 미리 알려 주는 용도.
+  app.get('/api/student-ids/:sid/available', wrap(async (req, res) => {
+    if (!STUDENT_ID.test(req.params.sid)) throw fail(400, 'INVALID_INPUT', '학번은 숫자 8~10자리로 입력해 주세요.');
+    const found = await uow.readOnly().users.findWhere({ studentId: req.params.sid });
+    res.json({ available: found.length === 0 });
+  }));
+
+  // ---------- Q&A ----------
+  // 작성자 이름·학번은 저장하지 않고 매번 users에서 읽는다 (이름을 바꾸면 바로 반영)
+  async function authorsOf(list) {
+    const { users } = uow.readOnly();
+    const ids = [...new Set(list.map((q) => q.userId))];
+    const found = await Promise.all(ids.map((id) => users.findById(id)));
+    return new Map(ids.map((id, i) => [id, found[i]]));
+  }
+
+  app.get('/api/questions', authenticate, wrap(async (req, res) => {
+    const list = await uow.readOnly().questions.findWhere({});
+    list.sort((a, b) => b.createdAt - a.createdAt);
+    const authors = await authorsOf(list);
+    res.json(list.map((q) => questionView(q, authors.get(q.userId), req.user)));
+  }));
+
+  app.post('/api/questions', authenticate, wrap(async (req, res) => {
+    const input = readQuestionInput(req.body || {});
+    const id = await uow.run(async ({ questions }) =>
+      questions.create(null, { ...input, userId: req.user.uid, answer: null, createdAt: clock() }));
+    res.status(201).json({ id });
+  }));
+
+  // 답변 달기·고치기: 관리자
+  app.put('/api/questions/:id/answer', authenticate, requireAdmin, wrap(async (req, res) => {
+    const content = readAnswerInput(req.body || {});
+    await uow.run(async ({ questions }) => {
+      const q = await questions.findById(req.params.id);
+      if (!q) throw fail(404, 'NOT_FOUND', '질문을 찾을 수 없습니다.');
+      questions.update(q.id, { answer: content, answeredBy: req.user.uid, answeredAt: clock() });
+    });
+    res.json({ id: req.params.id });
+  }));
+
+  // 삭제: 작성자 본인 또는 관리자
+  app.delete('/api/questions/:id', authenticate, wrap(async (req, res) => {
+    await uow.run(async ({ questions }) => {
+      const q = await questions.findById(req.params.id);
+      if (!q) throw fail(404, 'NOT_FOUND', '질문을 찾을 수 없습니다.');
+      if (q.userId !== req.user.uid && req.user.role !== 'admin')
+        throw fail(403, 'FORBIDDEN', '본인이 쓴 질문만 삭제할 수 있습니다.');
+      questions.remove(q.id);
+    });
+    res.json({ id: req.params.id });
   }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: '없는 API입니다.' } }));

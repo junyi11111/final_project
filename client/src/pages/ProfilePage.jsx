@@ -83,6 +83,7 @@ export default function ProfilePage({ user, profile }) {
         </div>
         <dl className="profile-info">
           <div><dt>이메일</dt><dd>{user.email}</dd></div>
+          <div><dt>학번</dt><dd>{profile?.studentId || '-'}</dd></div>
           <div><dt>역할</dt><dd>{profile?.role === 'admin' ? '관리자' : '일반 사용자'}</dd></div>
         </dl>
         <form className="profile-form" onSubmit={save}>

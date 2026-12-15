@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment, assertSucceeds, assertFails,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp, Timestamp,
+  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp, Timestamp, writeBatch,
 } from 'firebase/firestore';
 
 let env;
@@ -25,7 +25,8 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     const now = Timestamp.now();
-    await setDoc(doc(db, 'users/alice'), { email: 'alice@test.dev', displayName: 'Alice', role: 'user', createdAt: now });
+    await setDoc(doc(db, 'users/alice'), { email: 'alice@test.dev', displayName: 'Alice', role: 'user', createdAt: now, studentId: '2026000001' });
+    await setDoc(doc(db, 'studentIds/2026000001'), { uid: 'alice' });
     await setDoc(doc(db, 'users/bob'), { email: 'bob@test.dev', displayName: 'Bob', role: 'user', createdAt: now });
     await setDoc(doc(db, 'users/admin'), { email: 'admin@test.dev', displayName: 'Admin', role: 'admin', createdAt: now });
     await setDoc(doc(db, 'equipment/cam'), { name: '카메라', category: '촬영', active: true });
@@ -37,6 +38,17 @@ beforeEach(async () => {
 
 const as = (uid, email = `${uid}@test.dev`) => env.authenticatedContext(uid, { email }).firestore();
 const anon = () => env.unauthenticatedContext().firestore();
+
+// 회원가입과 같은 방식: 프로필 + 학번 문서를 한 번에 쓴다
+function signup(uid, studentId, extra = {}) {
+  const db = as(uid);
+  const batch = writeBatch(db);
+  batch.set(doc(db, `users/${uid}`), {
+    email: `${uid}@test.dev`, displayName: uid, role: 'user', createdAt: serverTimestamp(), studentId, ...extra,
+  });
+  batch.set(doc(db, `studentIds/${studentId}`), { uid });
+  return batch.commit();
+}
 
 describe('비로그인', () => {
   it('장비·신청·프로필을 읽을 수 없다', async () => {
@@ -59,15 +71,38 @@ describe('users (프로필)', () => {
 
   it('스스로 관리자가 될 수 없다 (role 수정·admin으로 생성 거절)', async () => {
     await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { role: 'admin' }));
+    await assertFails(signup('carol', '2026000003', { role: 'admin' }));
+  });
+
+  it('가입: 프로필과 학번 문서를 함께 만들면 성공한다', async () => {
+    await assertSucceeds(signup('carol', '2026000003'));
+  });
+
+  it('가입: 학번 없이, 형식이 틀린 학번, 학번 문서 없이는 거절', async () => {
     await assertFails(setDoc(doc(as('carol'), 'users/carol'), {
-      email: 'carol@test.dev', displayName: 'Carol', role: 'admin', createdAt: serverTimestamp(),
+      email: 'carol@test.dev', displayName: 'Carol', role: 'user', createdAt: serverTimestamp(),
+    }));
+    await assertFails(signup('carol', '12ab'));
+    await assertFails(setDoc(doc(as('carol'), 'users/carol'), {
+      email: 'carol@test.dev', displayName: 'Carol', role: 'user', createdAt: serverTimestamp(), studentId: '2026000003',
     }));
   });
 
-  it('가입 시 role=user 본인 문서는 생성할 수 있다', async () => {
-    await assertSucceeds(setDoc(doc(as('carol'), 'users/carol'), {
-      email: 'carol@test.dev', displayName: 'Carol', role: 'user', createdAt: serverTimestamp(),
-    }));
+  it('가입: 이미 쓰인 학번으로는 가입할 수 없다', async () => {
+    await assertFails(signup('carol', '2026000001'));
+  });
+
+  it('학번: 다른 사람 명의로 만들거나, 이미 가입한 사람이 추가로 만들 수 없고, 바꾸거나 지울 수 없다', async () => {
+    await assertFails(setDoc(doc(as('carol'), 'studentIds/2026000009'), { uid: 'bob' }));
+    await assertFails(setDoc(doc(as('bob'), 'studentIds/2026000009'), { uid: 'bob' }));
+    await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { studentId: '2026000008' }));
+    await assertFails(updateDoc(doc(as('alice'), 'studentIds/2026000001'), { uid: 'bob' }));
+    await assertFails(deleteDoc(doc(as('alice'), 'studentIds/2026000001')));
+  });
+
+  it('학번 문서는 관리자만 읽을 수 있다', async () => {
+    await assertFails(getDoc(doc(as('alice'), 'studentIds/2026000001')));
+    await assertSucceeds(getDoc(doc(as('admin'), 'studentIds/2026000001')));
   });
 
   it('이름 검사: 빈 이름·31자 이상은 거절', async () => {
@@ -81,6 +116,8 @@ describe('users (프로필)', () => {
 
   it('관리자는 다른 사용자 프로필을 읽을 수 있다', async () => {
     await assertSucceeds(getDoc(doc(as('admin'), 'users/alice')));
+    await assertSucceeds(getDocs(collection(as('admin'), 'users')));
+    await assertFails(getDocs(collection(as('alice'), 'users')));
   });
 });
 

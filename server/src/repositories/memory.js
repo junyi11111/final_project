@@ -42,6 +42,11 @@ class MemoryRepository {
     const { id: _id, ...rest } = patch;
     Object.assign(doc, clone(rest));
   }
+
+  remove(id) {
+    this.uow.beforeWrite(`${this.name}.remove`);
+    delete this.#table()[id];
+  }
 }
 
 class MemoryRentalRepository extends MemoryRepository {
@@ -72,6 +77,7 @@ export class InMemoryUnitOfWork {
       rentals: new MemoryRentalRepository(store, this),
       equipment: new MemoryRepository(store, 'equipment', this),
       users: new MemoryRepository(store, 'users', this),
+      questions: new MemoryRepository(store, 'questions', this),
     };
   }
 

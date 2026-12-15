@@ -10,6 +10,7 @@
     "test:run": "FIREBASE_PROJECT_ID=demo-rental vitest run",
     "reset-data": "node --env-file-if-exists=.env scripts/reset-data.js",
     "cleanup-smoke": "node --env-file-if-exists=.env scripts/cleanup-smoke.js",
+    "assign-student-ids": "node --env-file-if-exists=.env scripts/assign-student-ids.js",
     "migrate-quantity": "node --env-file-if-exists=.env scripts/migrate-quantity.js"
   },
   "type": "module",

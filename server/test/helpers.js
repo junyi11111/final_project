@@ -33,9 +33,9 @@ export async function resetEmulators() {
 }
 
 // 계정 생성 + 프로필 문서 + ID 토큰 발급
-export async function createUser(email, { role = 'user', displayName = email.split('@')[0] } = {}) {
+export async function createUser(email, { role = 'user', displayName = email.split('@')[0], studentId } = {}) {
   const user = await FirebaseAdmin.getInstance().auth.createUser({ email, password: PASSWORD, displayName });
-  await db().collection('users').doc(user.uid).set({ email, displayName, role, createdAt: Timestamp.now() });
+  await db().collection('users').doc(user.uid).set({ email, displayName, role, createdAt: Timestamp.now(), ...(studentId ? { studentId } : {}) });
   const res = await fetch(
     `http://${AUTH_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-key`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD, returnSecureToken: true }) },
