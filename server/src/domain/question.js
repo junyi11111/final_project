@@ -54,6 +54,7 @@ export function questionView(q, author, viewer) {
     mine,
     answered: !!q.answer,
     createdAt: q.createdAt,
+    edited: !!q.updatedAt,
     // 관리자는 실명과 학번, 본인은 실명, 다른 사람은 가운데를 가린 이름
     authorName: isAdmin || mine ? name : maskName(name),
     ...(isAdmin ? { authorStudentId: author?.studentId ?? null } : {}),

@@ -86,6 +86,26 @@ describe('답변', () => {
   });
 });
 
+describe('질문 수정', () => {
+  it('작성자는 답변 전까지 수정할 수 있고, 답변 후에는 409', async () => {
+    const id = await ask(asAlice);
+    const body = { title: '바뀐 제목', content: '바뀐 내용', secret: true };
+    expect((await asBob('PATCH', `/api/questions/${id}`, body)).status).toBe(403);
+    expect((await asAdmin('PATCH', `/api/questions/${id}`, body)).status).toBe(403);
+    expect((await asAlice('PATCH', `/api/questions/${id}`, { ...body, title: '' })).status).toBe(400);
+    expect((await asAlice('PATCH', `/api/questions/${id}`, body)).status).toBe(200);
+    const [mine] = await list(asAlice);
+    expect(mine).toMatchObject({ title: '바뀐 제목', content: '바뀐 내용', secret: true, edited: true });
+    expect((await list(asBob))[0].canView).toBe(false);
+
+    await asAdmin('PUT', `/api/questions/${id}/answer`, { content: '답' });
+    const res = await asAlice('PATCH', `/api/questions/${id}`, { title: 't', content: 'c' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ALREADY_ANSWERED');
+    expect((await asAlice('PATCH', '/api/questions/none', body)).status).toBe(404);
+  });
+});
+
 describe('삭제', () => {
   it('작성자와 관리자만 삭제할 수 있다', async () => {
     const a = await ask(asAlice);
