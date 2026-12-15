@@ -175,13 +175,13 @@ label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; fle
 .footer-links a { color: #1d1d1d; text-decoration: none; }
 .footer-links a:hover { text-decoration: underline; }
 
-/* 이용 안내·대여 규정 */
-.guide-page { max-width: 760px; margin: 0 auto; }
-.guide-page > .muted { margin-bottom: 1.4rem; }
-.guide-item { border-top: 1px solid var(--line); }
-.guide-item:last-of-type { border-bottom: 1px solid var(--line); }
+/* 이용 안내·약관·개인정보처리방침 (다른 페이지와 같은 큰 제목 머리) */
+.guide-page { max-width: 860px; margin: 0 auto; }
+.guide-intro { text-align: center; color: #555; font-size: 14px; margin: 0 0 1.6rem; }
+.guide-list { border-top: 2px solid #1d1d1d; }
+.guide-item { border-bottom: 1px solid var(--line); }
 .guide-item summary {
-  cursor: pointer; list-style: none; padding: 1rem .2rem; font-weight: 600; font-size: 1.05rem;
+  cursor: pointer; list-style: none; padding: 1.1rem .3rem; font-weight: 600; font-size: 1.05rem;
   display: flex; justify-content: space-between; align-items: center;
 }
 .guide-item summary::-webkit-details-marker { display: none; }
@@ -307,7 +307,8 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 .page-hero { display: flex; flex-direction: column; align-items: center; padding: clamp(24px, 5vw, 56px) 0 clamp(28px, 4vw, 48px); --big: clamp(48px, 9vw, 120px); }
 .page-hero-big { flex-direction: row; }
 .page-hero-big .hero-bars { margin: 0 0.12em 0.17em 0.12em; width: 1.2em; }
-.page-hero-sub { margin: 18px 0 0; font-size: 14px; color: #333; letter-spacing: .02em; }
+/* 큰 제목의 꼬리 글자(Q·y 등)가 줄 높이(0.82) 밖으로 내려오므로, 글자 크기에 비례해 띄운다 */
+.page-hero-sub { margin: calc(18px + var(--big) * 0.2) 0 0; font-size: 14px; color: #333; letter-spacing: .02em; text-align: center; }
 .mine-toolbar { display: flex; justify-content: flex-end; border-bottom: 1px solid #1d1d1d; padding-bottom: 10px; }
 .mine-toolbar .sort-select { margin: 0; }
 .mine-toolbar select { border: 0; border-bottom: 1px solid #1d1d1d; border-radius: 0; background: transparent; padding: 4px 2px; }
@@ -455,6 +456,9 @@ body:has(.catalog-page, .mine), .layout:has(.catalog-page, .mine), main:has(.cat
 .qna-answer { width: 100%; box-sizing: border-box; background: #f3f3f1; padding: .9rem 1rem; border-left: 3px solid #1d1d1d; }
 .qna-answer-label { margin: 0 0 .4rem; font-size: 13px; font-weight: 700; }
 .qna-answer-form { width: 100%; display: flex; flex-direction: column; gap: .5rem; align-items: flex-end; }
+.qna-actions { display: flex; gap: 1rem; align-items: center; justify-content: flex-end; }
+.qna-tools { justify-content: flex-start; }
+.qna-edit { width: 100%; box-sizing: border-box; margin: 0; }
 @media (max-width: 560px) {
   .qna-head { grid-template-columns: auto 1fr; }
   .qna-meta { grid-column: 1 / -1; }

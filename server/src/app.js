@@ -217,6 +217,19 @@ export function createApp({ uow, verifyToken, clock = () => new Date(), logger =
     res.status(201).json({ id });
   }));
 
+  // 질문 수정: 작성자 본인, 답변이 달리기 전까지만
+  app.patch('/api/questions/:id', authenticate, wrap(async (req, res) => {
+    const input = readQuestionInput(req.body || {});
+    await uow.run(async ({ questions }) => {
+      const q = await questions.findById(req.params.id);
+      if (!q) throw fail(404, 'NOT_FOUND', '질문을 찾을 수 없습니다.');
+      if (q.userId !== req.user.uid) throw fail(403, 'FORBIDDEN', '본인이 쓴 질문만 수정할 수 있습니다.');
+      if (q.answer) throw fail(409, 'ALREADY_ANSWERED', '답변이 달린 질문은 수정할 수 없습니다.');
+      questions.update(q.id, { ...input, updatedAt: clock() });
+    });
+    res.json({ id: req.params.id });
+  }));
+
   // 답변 달기·고치기: 관리자
   app.put('/api/questions/:id/answer', authenticate, requireAdmin, wrap(async (req, res) => {
     const content = readAnswerInput(req.body || {});

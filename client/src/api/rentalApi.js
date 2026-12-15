@@ -58,6 +58,7 @@ export function createRentalApi({ getToken, fetchImpl = (...a) => fetch(...a), b
     /** Q&A: 목록(비밀글은 서버가 가려서 줌) · 질문 쓰기 · 답변(관리자) · 삭제(작성자·관리자) */
     listQuestions: () => request('GET', '/api/questions'),
     askQuestion: ({ title, content, secret }) => request('POST', '/api/questions', { title, content, secret }),
+    updateQuestion: (id, { title, content, secret }) => request('PATCH', `/api/questions/${encodeURIComponent(id)}`, { title, content, secret }),
     answerQuestion: (id, content) => request('PUT', `/api/questions/${encodeURIComponent(id)}/answer`, { content }),
     deleteQuestion: (id) => request('DELETE', `/api/questions/${encodeURIComponent(id)}`),
   }

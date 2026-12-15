@@ -63,6 +63,9 @@ export default function TermsPage() {
   return (
     <>
       <PolicyDoc
+        kicker="Terms of Use"
+        left="Our"
+        right="Terms"
         title="이용약관"
         intro="서비스를 이용하기 전에 아래 약관을 확인해 주세요."
         sections={SECTIONS}

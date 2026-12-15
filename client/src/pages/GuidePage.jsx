@@ -56,6 +56,9 @@ const SECTIONS = [
 export default function GuidePage() {
   return (
     <PolicyDoc
+      kicker="Customer Care"
+      left="Rental"
+      right="Guide"
       title="이용 안내 · 대여 규정"
       intro="장비를 빌리기 전에 아래 내용을 꼭 확인해 주세요. 항목을 누르면 내용이 펼쳐집니다."
       sections={SECTIONS}

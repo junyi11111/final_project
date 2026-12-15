@@ -67,6 +67,9 @@ const SECTIONS = [
 export default function PrivacyPage() {
   return (
     <PolicyDoc
+      kicker="Privacy Policy"
+      left="Your"
+      right="Privacy"
       title="개인정보처리방침"
       intro="Make rentals convenient가 어떤 정보를 모으고 어떻게 다루는지 안내합니다."
       sections={SECTIONS}
