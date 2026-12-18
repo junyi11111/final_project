@@ -1,6 +1,6 @@
-# 설계 문서 — 데이터 구조 · 접근 권한 · API · 상태
+# 설계 문서: 데이터 구조 · 접근 권한 · API · 상태
 
-두 과목 보고서(초급프로젝트 02장, 웹서비스설계 02장)에 공통으로 쓰는 설계 내용입니다.
+두 과목 보고서(초급프로젝트 02장, 웹서비스설계 02장)에 공통으로 쓰는 설계 내용이다.
 
 ## 1. 서비스 구성도
 
@@ -29,12 +29,12 @@ flowchart LR
 
 | 경로 | 무엇을 | 누가 검사 |
 |---|---|---|
-| 브라우저 → Firestore 직접 | 목록 조회, 가입 시 본인 프로필·학번 점유 문서 생성, 이름 수정, 관심 물품 CRUD, 신청 상태의 본인 메모 수정 | **Security Rules** |
-| 브라우저 → `/api` → Express | 신청 생성, 승인·거절·취소·수령·반납, 물품 등록·수정, 사진 업로드, Q&A(질문·수정·답변·삭제) | **서버** (토큰 → 권한 → 상태·조건 → 트랜잭션) |
+| 브라우저 → Firestore 직접 | 목록 조회, 가입 시 본인 프로필·학번 점유 문서 생성, 이름 수정, 관심 물품 CRUD, 신청 상태의 본인 메모 수정 | Security Rules |
+| 브라우저 → `/api` → Express | 신청 생성, 승인·거절·취소·수령·반납, 물품 등록·수정, 사진 업로드, Q&A(질문·수정·답변·삭제) | 서버 (토큰 → 권한 → 상태·조건 → 트랜잭션) |
 
-Admin SDK는 Rules를 거치지 않으므로, 서버만 해야 하는 쓰기(신청 생성·상태 변경·물품 쓰기)는 Rules에서 클라이언트에게 모두 막았습니다.
+Admin SDK는 Rules를 거치지 않으므로, 서버만 해야 하는 쓰기(신청 생성·상태 변경·물품 쓰기)는 Rules에서 클라이언트에게 모두 막았다.
 
-**예약 현황 API를 따로 둔 이유:** 다른 사람의 신청 문서는 Rules상 읽을 수 없습니다(개인정보). 그래서 신청 달력에 필요한 *예약된 날짜*는 서버가 승인·대여 중인 건에서 날짜만 골라 알려 주고, 신청자·목적은 보내지 않습니다.
+예약 현황 API를 따로 둔 이유: 다른 사람의 신청 문서는 Rules상 읽을 수 없다(개인정보). 그래서 신청 달력에 필요한 예약된 날짜는 서버가 승인·대여 중인 건에서 날짜만 골라 알려 주고, 신청자·목적은 보내지 않는다.
 
 ## 2. 데이터 구조 (Firestore)
 
@@ -127,7 +127,7 @@ erDiagram
 |---|---|---|---|---|---|
 | `users/{uid}` 읽기 | ✗ | ✓ | ✗ | ✓ | Rules |
 | `users/{uid}` 읽기(목록) | ✗ | ✗ | ✗ | ✓ (이름·학번 표시) | Rules |
-| `users/{uid}` 생성 | ✗ | ✓ (role=`user`, 본인 이메일, 학번 필수 + 같은 batch에서 학번 점유) | ✗ | — | Rules |
+| `users/{uid}` 생성 | ✗ | ✓ (role=`user`, 본인 이메일, 학번 필수 + 같은 batch에서 학번 점유) | ✗ | - | Rules |
 | `users/{uid}` 수정 | ✗ | 이름만 (학번·역할 불가) | ✗ | ✗ (역할 변경은 `set-role` 스크립트) | Rules |
 | `studentIds/{학번}` | ✗ | 가입 때 본인 것 1회 생성 | ✗ | 읽기만 | Rules |
 | `users/{uid}` 삭제 | ✗ | ✗ | ✗ | ✗ | Rules |
@@ -135,7 +135,7 @@ erDiagram
 | `equipment` 읽기 | ✗ | ✓ | ✓ | ✓ | Rules |
 | `equipment` 쓰기 | ✗ | ✗ | ✗ | 서버 API로만 | Rules + 서버 `requireAdmin` |
 | `rentals` 읽기 | ✗ | 본인 건 | ✗ | 전체 | Rules |
-| `rentals` 생성 | ✗ | 서버 API로만 | — | — | Rules(클라이언트 생성 ✗) + 서버 |
+| `rentals` 생성 | ✗ | 서버 API로만 | - | - | Rules(클라이언트 생성 ✗) + 서버 |
 | `rentals` 메모 수정 | ✗ | 신청 상태 + `memo`만 | ✗ | ✗ | Rules |
 | `rentals` 상태 변경 | ✗ | 취소만 (서버) | ✗ | 승인·거절·수령·반납 (서버) | Rules(클라이언트 ✗) + 서버 |
 | `questions` (Q&A) | ✗ (401) | 쓰기·본인 글 수정(답변 전)·삭제, 공개글 읽기 | 비밀글은 "비밀글입니다."만 | 전체 읽기·답변·삭제 | 서버 API (Rules는 클라이언트 접근 전부 ✗) |
@@ -193,34 +193,34 @@ stateDiagram-v2
 | 수령 | `rentedCount +1` (모두 나가 있으면 409) |
 | 반납 | `rentedCount −1`, `reservedCount −1`, `rentCount +1` |
 
-신청 문서와 물품 문서는 항상 **하나의 트랜잭션**에서 함께 바뀝니다. 상태별 허용 동작은 State 패턴(`server/src/domain/rentalState.js`)이 결정합니다.
+신청 문서와 물품 문서는 항상 하나의 트랜잭션에서 함께 바뀐다. 상태별 허용 동작은 State 패턴(`server/src/domain/rentalState.js`)이 결정한다.
 
 ## 5. API
 
-모든 API는 `Authorization: Bearer <Firebase ID 토큰>`이 필요합니다(헬스 체크 제외). 오류 응답 형식: `{ "error": { "code": "...", "message": "한국어 안내" } }`
+모든 API는 `Authorization: Bearer <Firebase ID 토큰>`이 필요하다(헬스 체크 제외). 오류 응답 형식: `{ "error": { "code": "...", "message": "한국어 안내" } }`
 
 | 메서드 · 경로 | 주체 | 요청 본문 | 성공 | 대표 오류 |
 |---|---|---|---|---|
-| `GET /api/health` | 누구나 | — | 200 `{ok}` | — |
+| `GET /api/health` | 누구나 | - | 200 `{ok}` | - |
 | `PUT /api/equipment/:id/image` | 관리자 | `image`(data URL, webp·jpg·png, 700KB 이하) | 200 `{imageUrl}` | 400 INVALID_IMAGE(형식·실제 바이트 검사), 403, 404, 413 |
-| `PUT /api/me/avatar` · `DELETE /api/me/avatar` | 본인 | `image` / — | 200 `{photoURL}` (삭제 시 null → 기본 사진) | 400, 401, 413 |
-| `GET /api/images/...` | 누구나 | — | 업로드 사진 (무작위 파일 이름, 1년 캐시) | 404 |
-| `GET /api/equipment/:id/schedule` | 로그인 사용자 | — | 200 `{quantity, full:[{startDate,endDate}], mine:[…]}` — 남은 수량이 없는 날짜 구간(날짜만, 신청자 정보 없음)과 본인 진행 중 신청 | 401, 404 |
+| `PUT /api/me/avatar` · `DELETE /api/me/avatar` | 본인 | `image` / - | 200 `{photoURL}` (삭제 시 null → 기본 사진) | 400, 401, 413 |
+| `GET /api/images/...` | 누구나 | - | 업로드 사진 (무작위 파일 이름, 1년 캐시) | 404 |
+| `GET /api/equipment/:id/schedule` | 로그인 사용자 | - | 200 `{quantity, full:[{startDate,endDate}], mine:[…]}`: 남은 수량이 없는 날짜 구간(날짜만, 신청자 정보 없음)과 본인 진행 중 신청 | 401, 404 |
 | `POST /api/rentals` | 로그인 사용자 | `requestId, equipmentId, startDate, endDate, purpose` | 201 `{id}` / 같은 요청 재전송 200 `{id, duplicate:true}` | 400 INVALID_INPUT·INVALID_PERIOD, 404, 409 EQUIPMENT_INACTIVE·PERIOD_UNAVAILABLE(기간 중 남은 수량 없음)·DUPLICATE_REQUEST(1인 1개) |
-| `POST /api/rentals/:id/approve` | 관리자 | — | 200 `{id, status}` | 403, 404, 409 INVALID_STATE·PERIOD_CONFLICT·EQUIPMENT_INACTIVE |
+| `POST /api/rentals/:id/approve` | 관리자 | - | 200 `{id, status}` | 403, 404, 409 INVALID_STATE·PERIOD_CONFLICT·EQUIPMENT_INACTIVE |
 | `POST /api/rentals/:id/reject` | 관리자 | `reason` | 200 | 400(사유 없음), 403, 409 INVALID_STATE |
-| `POST /api/rentals/:id/cancel` | 신청한 본인 | — | 200 | 403(타인), 409 INVALID_STATE |
-| `POST /api/rentals/:id/pickup` | 관리자 | — | 200 | 403, 409 INVALID_STATE·EQUIPMENT_IN_USE |
-| `POST /api/rentals/:id/return` | 관리자 | — | 200 | 403, 409 INVALID_STATE |
-| `GET /api/student-ids/:sid/available` | 누구나 (가입 전) | — | 200 `{available}` | 400 형식 오류 |
-| `GET /api/questions` | 로그인 사용자 | — | 200 목록 (비밀글은 작성자·관리자 외에 제목·내용·답변 제거, 작성자 이름 가운데 가림, 학번은 관리자만) | 401 |
+| `POST /api/rentals/:id/cancel` | 신청한 본인 | - | 200 | 403(타인), 409 INVALID_STATE |
+| `POST /api/rentals/:id/pickup` | 관리자 | - | 200 | 403, 409 INVALID_STATE·EQUIPMENT_IN_USE |
+| `POST /api/rentals/:id/return` | 관리자 | - | 200 | 403, 409 INVALID_STATE |
+| `GET /api/student-ids/:sid/available` | 누구나 (가입 전) | - | 200 `{available}` | 400 형식 오류 |
+| `GET /api/questions` | 로그인 사용자 | - | 200 목록 (비밀글은 작성자·관리자 외에 제목·내용·답변 제거, 작성자 이름 가운데 가림, 학번은 관리자만) | 401 |
 | `POST /api/questions` | 로그인 사용자 | `title, content, secret?` | 201 `{id}` | 400, 401 |
 | `PATCH /api/questions/:id` | 작성자 | `title, content, secret?` | 200 | 400, 403(타인·관리자), 404, 409 ALREADY_ANSWERED |
 | `PUT /api/questions/:id/answer` | 관리자 | `content` | 200 | 400, 403, 404 |
-| `DELETE /api/questions/:id` | 작성자·관리자 | — | 200 | 403, 404 |
+| `DELETE /api/questions/:id` | 작성자·관리자 | - | 200 | 403, 404 |
 | `POST /api/equipment` | 관리자 | `name, category, description?, quantity?(1~99), active?` | 201 `{id}` | 400, 403 |
 | `PATCH /api/equipment/:id` | 관리자 | 바꿀 필드 | 200 | 400, 403, 404, 409 EQUIPMENT_IN_USE(대여 중 비활성화)·QUANTITY_TOO_LOW(승인된 수보다 적게) |
-| 그 외 `/api/*` | — | — | — | 404 NOT_FOUND |
+| 그 외 `/api/*` | - | - | - | 404 NOT_FOUND |
 
 서버 처리 순서 (승인 예):
 ```mermaid

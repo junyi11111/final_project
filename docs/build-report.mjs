@@ -21,7 +21,7 @@ function demote(md, firstLevel) {
 const read = (p) => readFileSync(path.join(root, p), 'utf8')
 
 let md = readFileSync(src, 'utf8')
-md = md.replace(/\{\{INCLUDE (.+?)\}\}/g, (_, p) => demote(read(p).replace(/^# .*\n/, ''), 2))
+md = md.replace(/\{\{INCLUDE (.+?)\}\}/g, (_, p) => demote(read(p).replace(/^# .*\n/, '').replace(/^\s*두 과목 보고서.*\n/, ''), 2))
 md = md.replace('{{INCLUDE_PATTERNS}}', () => readdirSync(path.join(root, 'docs/patterns'))
   .filter((f) => /^\d\d-/.test(f)).sort()
   .map((f) => `<div class="pattern">\n\n${demote(read(`docs/patterns/${f}`), 3)}\n\n</div>`).join('\n\n'))
