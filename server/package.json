@@ -11,7 +11,8 @@
     "reset-data": "node --env-file-if-exists=.env scripts/reset-data.js",
     "cleanup-smoke": "node --env-file-if-exists=.env scripts/cleanup-smoke.js",
     "assign-student-ids": "node --env-file-if-exists=.env scripts/assign-student-ids.js",
-    "migrate-quantity": "node --env-file-if-exists=.env scripts/migrate-quantity.js"
+    "migrate-quantity": "node --env-file-if-exists=.env scripts/migrate-quantity.js",
+    "watch-db": "node --env-file-if-exists=.env scripts/watch-db.js"
   },
   "type": "module",
   "private": true,

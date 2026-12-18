@@ -87,7 +87,7 @@ REQUESTED(신청) ─승인→ APPROVED(승인) ─수령→ RENTED(대여 중) 
 
 ### 설치와 실행
 ```bash
-git clone https://github.com/junyi11111/final_project.git
+git clone https://github.com/junyi11111/web_final_project.git
 cd final_project
 npm ci                       # 루트: firebase-tools (테스트용 에뮬레이터)
 (cd server && npm ci)
@@ -173,7 +173,7 @@ GitHub Actions가 모든 PR과 `main`에서 위 lint·테스트·빌드를 실�
 
 최초 설정 (서버에서 1회):
 ```bash
-git clone https://github.com/junyi11111/final_project.git ~/app
+git clone https://github.com/junyi11111/web_final_project.git ~/app
 # 키 파일은 scp로 ~/secrets/firebase-key.json 에 두고 chmod 600
 # ~/app/server/.env, ~/app/client/.env.production.local 작성 (5장)
 sudo cp ~/app/deploy/nginx.conf /etc/nginx/sites-available/rental

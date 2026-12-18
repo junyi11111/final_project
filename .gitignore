@@ -24,3 +24,7 @@ ui-debug.log*
 # Playwright MCP 출력
 .playwright-mcp/
 backup-*.json
+
+# Word 임시 파일 · 편집용 원본
+~$*
+*.docx
